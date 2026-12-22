@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Human-like Agent System · Persona, Memory & Star Map",
+    "description": "A human-like core: memories fade and return when recalled; mood genuinely shapes tone, initiative and whether it speaks; its own persona and self-narrative; disagreements are kept and can be raised again; it wanders and wants things; when something is on its mind or a mood pulls it toward you, it can reach out first within a daily budget and can be muted at any time; forgetting runs automatically each day. Also includes the Memory Star Map page (merged from the former standalone plugin): draws the memory vault as a slowly turning sphere with recall, note, weekly review and contradiction-check tools.",
+    "detail": "docs/DETAIL.md"
+  }
+}

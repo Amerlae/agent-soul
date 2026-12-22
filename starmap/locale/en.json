@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Memory star map",
+    "description": "Draws the memory vault as a slowly turning sphere, and adds recall, note, weekly review and contradiction-check tools.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "name": "@local/agent-soul-decay",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "description": "类人 Agent 系统（DSH 插件）：记忆的深浅与幂律遗忘、情绪与心情、人格层与自我叙事、分歧保留、睡眠整理、想找他说话（主动开口）、闲逛与生活痕迹、日课与日记、翻旧物、内在驱动力、做事档案与复盘、记忆星图双向桥接与只读星图页面。共 53 个工具。",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./client": "./starmap/client.js"
+  },
+  "files": [
+    "index.js",
+    "forgetting.js",
+    "emotion.js",
+    "feelings.js",
+    "intervention.js",
+    "intervention-count.js",
+    "sleep.js",
+    "patrol.js",
+    "awakening.js",
+    "persona.js",
+    "bridge.js",
+    "proactive.js",
+    "belief.js",
+    "wander.js",
+    "circadian.js",
+    "drive.js",
+    "trigger.js",
+    "review.js",
+    "trait.js",
+    "diary.js",
+    "routine.js",
+    "revisit.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "starmap",
+    "memory-catalog.js",
+    "remember-cue.js",
+    "image-diet.js",
+    "spend-cue.js"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings-general"
+      ]
+    }
+  },
+  "license": "MIT"
+}

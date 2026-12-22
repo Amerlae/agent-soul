@@ -1,0 +1,54 @@
+# agent-soul 的 DSH profile 补丁：把插件挂进桌面版。
+# 文件路径一个都不用写：不填时默认落在插件目录下的 data/（首次使用自动创建）。
+# 想改数据位置或指向已有的长期记忆库时，再把对应路径键写回来即可（见 README「配置」）。
+- insert:
+    - id: agent-soul-decay
+      name: '@local/agent-soul-decay'
+      config:
+        dailyDecay: 0.02
+        forgetLaw: power      # 幂律遗忘（默认）；改回 exponential 可对照旧指数衰减
+        tau: 24               # 幂律时间尺度（天）：约 24 天后进入慢速衰减区
+        alpha: 0.6            # 幂律衰减指数：越大掉得越快
+        minScore: 0
+        maxScore: 100
+        calmAfterHours: 12
+        minIntervalHours: 24
+        projectionDir: 'AgentSoul'
+        personaOrder: 0
+        baseRevisionThreshold: 70
+        proactiveEnabled: true
+        proactiveCheckMinutes: 30     # 多久看一次它这会有没有想找你的由头（分钟）
+        proactiveAutoWake: true       # 有由头且守门禁时可以主动开口叫醒模型
+        proactiveMaxPerDay: 2         # 每天最多主动开口几次
+        proactiveWakeMinGapMinutes: 90 # 两次主动开口至少隔多少分钟
+        proactiveQuietStart: '01:30'  # 安静时段开始（本地时间 HH:MM）
+        proactiveQuietEnd: '08:00'    # 安静时段结束（本地时间 HH:MM）
+        memoryPromptOrder: 20        # 每轮把记得的事带进视野的提示词顺序
+        memoryPromptCount: 6         # 每轮最多带几条记得的事
+        autoDecay: true              # 遗忘每天由代码自动整理，不靠模型手动调用
+        reactivateRatio: 1           # 重新启用时恢复到基准分的比例
+        wanderTimeoutMs: 6000        # 闲逛抓源超时
+        wanderMaxChars: 500          # 单条痕迹最多存多少字
+        # 闲逛天气源的位置（默认北京；换成你的城市：latitude/longitude 可在 open-meteo 网站查到）
+        # wanderWeatherCity: '北京'
+        # wanderWeatherLat: 39.90
+        # wanderWeatherLon: 116.41
+        circadianEnabled: true       # 第十一台：生物钟，按时段调制语气（只调怎么说，不碰做什么）
+        # circadianHourOverride: 3   # 仅测试用：强制"现在"是几点（0-23），正常不填
+        triggerOwnName: ''      # 检测到用户叫这个名字 → 敲门提醒（填角色名字，或你平时叫它的称呼）
+        triggerEnabled: true        # false 则完全关闭敲门器，零开销
+        routineEnabled: true        # 第二十一台：日课（定时叫醒她去闲逛、写日记）
+        routineCheckMinutes: 10     # 多久看一次到没到点（分钟）
+        routineWanderTimes: ['10:30', '15:30', '20:30']  # 每天闲逛的时间点
+        routineWanderMaxPerDay: 2   # 每天最多闲逛几次
+        routineWanderWindowMinutes: 90  # 到点后多少分钟内还算数（错过了就跳过）
+        routineDiaryTime: '22:00'   # 晚上写日记的时间点
+        routineDiaryWindowMinutes: 120  # 日记窗口（分钟）
+        revisitEnabled: true        # 第二十二台：翻旧物（随机翻一条旧记忆，一天一次）
+        revisitMinAgeDays: 2        # 至少隔几天没想起的才算「旧」
+        # 记忆星图（第二十三台）：页面与脚本在 starmap/ 下，默认路径自动跟随插件位置。
+        # starmapVault: ''          # 已有的长期记忆库（Markdown/OneDrive 文件夹）；不填就用插件自己的 data/vault
+        # chatDir: ''               # 对话原文按天存档目录（chat_find / chat_archive 用；不填该工具提示未设置）
+        # sessionsDir: ''           # 精力统计读的会话目录；不填默认 ~/.dsh/sessions
+        # energyBudget: 15000000    # 精力 100% 对应的当日 token 数
+        # pythonPath: ''            # 不填自动探测 DSH 自带 python（找不到会退回 PATH 里的 python）

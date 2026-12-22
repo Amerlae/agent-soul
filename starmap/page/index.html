@@ -1,0 +1,2159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>记忆星图</title>
+<style>
+  :root{ --gold:#ffb264; --violet:#c06bff; --cyan:#7fd8ff; --ink:#dbe4f7; --dim:#5f7091; --line:#16233b; }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; height:100%; background:#02040b; overflow:hidden;
+    font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif; color:var(--ink);
+    -webkit-font-smoothing:antialiased; }
+  #sky{ display:block; width:100%; height:100%; cursor:grab; touch-action:none; }
+  #sky.drag{ cursor:grabbing; }
+
+  #side{ position:fixed; left:0; top:0; width:252px; height:100%; z-index:3;
+    background:linear-gradient(180deg, rgba(4,7,16,.94), rgba(3,5,12,.9));
+    border-right:1px solid rgba(30,45,75,.55); padding:20px 18px 16px;
+    display:flex; flex-direction:column; gap:16px; backdrop-filter:blur(6px);
+    overflow-y:auto; overflow-x:hidden; scrollbar-width:none; }
+  #side::-webkit-scrollbar{ display:none; }
+  #side h1{ margin:0; font-size:14px; letter-spacing:.30em; font-weight:400; color:#b8c7e2; }
+  #side .en{ margin-top:5px; font-size:10px; letter-spacing:.24em; color:#4c5c7c; }
+  .sec .t{ font-size:10.5px; letter-spacing:.10em; color:#6b7fa3; margin-bottom:10px; display:flex; justify-content:space-between; }
+  .sec .t i{ font-style:normal; font-size:8.5px; letter-spacing:.06em; color:#33415c; }
+  #minimap{ width:100%; height:64px; border-radius:8px; background:rgba(8,13,26,.8); border:1px solid var(--line); display:block; }
+  .rowbar{ display:flex; gap:10px; margin-bottom:6px; }
+  .rowbar div{ flex:1; }
+  .k{ font-size:10px; letter-spacing:.10em; color:#6b7fa3; }
+  .v{ font-size:17px; font-weight:300; margin-top:1px; color:#d7e0f2; }
+  #chips{ display:flex; flex-wrap:wrap; gap:5px; }
+  #chips span{ font-size:11px; padding:3px 8px; border-radius:999px; color:#9fb0cf;
+    background:rgba(120,150,255,.06); border:1px solid rgba(120,150,255,.13); }
+  #chips span b{ font-weight:500; color:#b9c8e2; margin-left:3px; }
+  #subjects{ display:grid; grid-template-columns:1fr 1fr; gap:5px 6px; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid rgba(120,150,255,.10); }
+  #subjects button{ display:flex; align-items:center; justify-content:space-between; font:inherit; font-size:10.5px;
+    padding:4px 8px; border-radius:7px; cursor:pointer; color:#9fb0cf;
+    background:rgba(120,150,255,.06); border:1px solid rgba(120,150,255,.14);
+    transition:background .15s, border-color .15s, color .15s; }
+  #subjects button b{ font-weight:500; color:#c9d6ee; font-variant-numeric:tabular-nums; }
+  #subjects button:hover{ background:rgba(120,150,255,.12); border-color:rgba(120,150,255,.3); color:#dbe4f7; }
+  #subjects button.on{ color:#e8c07a; background:rgba(255,178,100,.14); border-color:rgba(255,178,100,.45); }
+  #subjects button.on b{ color:#f0cf90; }
+  /* 节点类型（2026-12-22 重绘）：两列小卡，彩色圆点 + 名字 + 计数徽章，选中琥珀高亮 */
+  #types{ display:grid; grid-template-columns:1fr 1fr; gap:5px 6px; }
+  #types .ty{ display:flex; align-items:center; gap:5px; min-width:0; cursor:pointer;
+    padding:5px 6px; border-radius:8px; font-size:11px; line-height:1.2; color:#a8b8d6;
+    background:rgba(120,150,255,.045); border:1px solid rgba(120,150,255,.10);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.03);
+    transition:background .15s, border-color .15s, color .15s, transform .15s, box-shadow .15s; }
+  #types .ty .dot{ flex:none; width:6px; height:6px; border-radius:50%; background:var(--c,#9fb0cf);
+    box-shadow:0 0 6px var(--c,#9fb0cf); opacity:.85; }
+  #types .ty .tn{ flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #types .ty b{ flex:none; min-width:18px; text-align:center; font-weight:500; font-size:10px;
+    color:#c9d6ee; font-variant-numeric:tabular-nums; background:rgba(120,150,255,.10);
+    border-radius:999px; padding:1px 5px; }
+  #types .ty:hover{ background:rgba(120,150,255,.11); border-color:rgba(120,150,255,.28); color:#dbe4f7;
+    transform:translateY(-1px); }
+  #types .ty.on{ color:#ffe2b0; background:linear-gradient(135deg, rgba(255,178,100,.22), rgba(255,178,100,.06));
+    border-color:rgba(255,178,100,.5); box-shadow:0 0 10px rgba(255,178,100,.12), inset 0 1px 0 rgba(255,255,255,.06); }
+  #types .ty.on .dot{ opacity:1; box-shadow:0 0 8px var(--c,#ffb264), 0 0 2px #fff2d6; }
+  #types .ty.on b{ color:#ffe0a8; background:rgba(255,178,100,.20); }
+  #types .ty:last-child:nth-child(odd){ grid-column:1 / -1; }
+  #types .ty.ty-empty{ grid-column:1 / -1; justify-content:center; cursor:default; pointer-events:none; }
+  #tfilter{ display:flex; gap:4px; margin-top:7px; }
+  #tfilter button{ flex:1; font-size:10px; padding:4px 0; border-radius:6px; cursor:pointer;
+    background:rgba(120,150,255,.06); border:1px solid rgba(120,150,255,.14); color:#8fa4c6; }
+  #tfilter button.on{ background:rgba(255,178,100,.14); border-color:rgba(255,178,100,.4); color:#e8c07a; }
+#mood-desc,#type-desc{ margin-top:9px; padding:8px 10px; border-radius:8px; background:rgba(255,178,100,.07); border:1px solid rgba(255,178,100,.16); font-size:10.5px; line-height:1.7; color:#b9c8e2; }
+#mood-desc .th,#type-desc .th{ color:#e8c07a; font-weight:600; display:block; margin-bottom:3px; }
+#type-desc .dl{ color:#7f93b3; }
+  #growth{ margin-top:11px; padding:9px 10px; border-radius:8px; background:rgba(95,184,201,.06); border:1px solid rgba(95,184,201,.18); }
+  #growth .gt{ font-size:11px; color:#c9973a; font-weight:600; display:flex; justify-content:space-between; align-items:center; }
+  #growth .gt i{ font-style:normal; font-size:9px; color:#6b7fa3; font-weight:400; }
+  #growth .gs{ font-size:9.5px; color:#8395b3; margin-top:3px; letter-spacing:.02em; }
+  #moods .md{ display:flex; align-items:center; gap:8px; font-size:11.5px; color:#9fb0cf; padding:5px 0; }
+  #moods .md span{ width:44px; flex:none; }
+  #moods .md i{ flex:1; height:3px; border-radius:999px; background:rgba(120,150,255,.10); overflow:hidden; }
+  #moods .md i b{ display:block; height:100%; border-radius:999px; background:linear-gradient(90deg,#7fd8ff,#c06bff); }
+  .item .it em{ font-style:normal; color:#5f7091; font-size:10.5px; margin-right:6px; font-variant-numeric:tabular-nums; }
+  #runtime-card{ display:flex; flex-direction:column; gap:6px; }
+  #runtime-card .rt{ display:flex; align-items:center; justify-content:space-between; font-size:11.5px;
+    color:#9fb0cf; padding:6px 8px; border-radius:7px; background:rgba(120,150,255,.05); border:1px solid rgba(120,150,255,.12);
+    cursor:pointer; transition:background .15s, border-color .15s; }
+  #runtime-card .rt:hover{ background:rgba(120,150,255,.10); border-color:rgba(120,150,255,.28); }
+  #runtime-card .rt.rt-plain{ cursor:default; }
+  #runtime-card .rt.rt-plain:hover{ background:rgba(120,150,255,.05); border-color:rgba(120,150,255,.12); }
+  #runtime-card .rt .lb{ display:flex; align-items:center; gap:6px; }
+  #runtime-card .rt .vl{ font-weight:600; font-variant-numeric:tabular-nums; }
+  #runtime-card .rt.sleep-on{ background:rgba(255,143,177,.07); border-color:rgba(255,143,177,.2); }
+  #runtime-card .rt.sleep-on .vl{ color:#ff9db8; }
+  #runtime-card .rt.sleep-off .vl{ color:#8fe3ff; }
+  #runtime-card .rt.unread-on .vl{ color:#e8c07a; }
+  #runtime-card .rt.iv-warn{ background:rgba(255,157,122,.07); border-color:rgba(255,157,122,.2); }
+  #runtime-card .rt.iv-warn .vl{ color:#ff9d7a; }
+  #energy .en{ font-size:10.5px; color:#6b7fa3; margin:3px 0 8px; letter-spacing:.02em; }
+  #moodcal{ display:grid; grid-template-columns:repeat(10,1fr); gap:4px; margin-top:10px; margin-bottom:2px; }
+  #moodcal b{ display:block; aspect-ratio:1/1; border-radius:3px; background:rgba(120,150,255,.06);
+    box-shadow:inset 0 0 0 1px rgba(120,160,255,.10); }
+  #moods .md em{ width:30px; text-align:right; font-style:normal; color:#8fa4c6; font-size:10.5px; }
+  #moods .md{ cursor:pointer; border-radius:6px; padding-left:4px; padding-right:4px; transition:background .15s; }
+  #moods .md.wide span{ width:auto; min-width:64px; white-space:nowrap; }
+  #mood-sum{ font-size:11px; color:#b9c8e2; margin:2px 0 8px; line-height:1.6; }
+  .mood-sub{ font-size:10px; color:#8fa4c6; margin:11px 0 4px; letter-spacing:.02em; }
+  #moodlist{ margin-top:2px; }
+  #moodlist .mi{ display:flex; align-items:center; gap:7px; font-size:11px; padding:5px 6px; border-radius:6px; cursor:pointer; color:#c9d6ee; transition:background .15s; }
+  #moodlist .mi:hover{ background:rgba(255,178,100,.08); }
+  #moodlist .mi .mw{ flex:none; font-weight:600; cursor:pointer; border-bottom:1px dotted rgba(190,205,255,.35); }
+  #moodlist .mi .mt{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #moodlist .mi .mdt{ flex:none; font-size:10px; color:#6b7fa3; font-variant-numeric:tabular-nums; }
+  #moods .md:hover{ background:rgba(255,178,100,.08); }
+  #moods .md.on{ background:rgba(255,178,100,.14); }
+  #q{ width:100%; padding:7px 9px; border-radius:8px; border:1px solid var(--line);
+    background:rgba(6,10,19,.9); color:var(--ink); font-size:11.5px; outline:none; }
+  #q:focus{ border-color:#2b4272; }
+  .switch{ display:flex; align-items:center; justify-content:space-between; font-size:12px; color:#8fa4c6; }
+  .sw{ width:32px; height:16px; border-radius:999px; background:#182339; position:relative; cursor:pointer; transition:.2s; }
+  .sw::after{ content:''; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%;
+    background:#5c6d8e; transition:.2s; }
+  .sw.on{ background:#1d4260; }
+  .sw.on::after{ left:18px; background:#7fd8ff; box-shadow:0 0 8px #7fd8ff; }
+  #legend{ margin-top:auto; }
+  #legend div{ font-size:11px; color:#7f90b0; margin:6px 0; }
+  #legend em{ font-style:normal; display:inline-block; width:6px; height:6px; border-radius:50%; margin-right:6px; vertical-align:1px; }
+
+  #list{ position:fixed; right:22px; top:92px; width:252px; max-height:72vh; overflow:hidden; pointer-events:auto; z-index:3; transition:transform .32s cubic-bezier(.2,.9,.25,1), opacity .24s ease; }
+  #list.yield{ transform:translateX(26px); opacity:0; pointer-events:none; }
+  #list .lt{ font-size:10px; letter-spacing:.10em; color:#6b7fa3; margin-bottom:10px; display:flex; justify-content:space-between; }
+  .item{ padding:7px 9px; border-radius:8px; cursor:pointer; transition:.16s; border:1px solid transparent; }
+  .item:hover{ background:rgba(120,150,255,.07); border-color:rgba(120,150,255,.14); }
+  .item .it{ font-size:12.5px; line-height:1.55; color:#cdd7eb; }
+  .item .id{ font-size:10px; color:#5f7091; margin-top:3px; letter-spacing:.04em; }
+
+  #topsearch{ position:fixed; right:22px; top:24px; width:252px; z-index:4; display:flex; gap:8px; align-items:center; }
+  #topsearch .tag{ font-size:10px; letter-spacing:.12em; color:#50628a; }
+
+  #panel{ position:fixed; left:0; top:0; z-index:60; width:322px; max-height:46vh; overflow:auto; transform-origin:0 0;
+    padding:17px; border-radius:13px; border:1px solid #142137;
+    background:rgba(3,6,13,.96); backdrop-filter:blur(8px); box-shadow:0 18px 50px rgba(0,0,0,.7);
+    opacity:0; transform:translateY(10px); transition:.22s; pointer-events:none; z-index:5; }
+  #panel.on{ opacity:1; transform:none; pointer-events:auto; }
+  #panel.grow{ animation:grow .28s cubic-bezier(.2,.9,.25,1) both; }
+  @keyframes grow{ from{ opacity:0; transform:scale(.82); } to{ opacity:1; transform:scale(1); } }
+  #panel h2{ margin:0 0 7px; font-size:14.5px; line-height:1.5; font-weight:600; }
+  #panel .meta{ font-size:9.5px; color:#66779a; margin-bottom:10px; letter-spacing:.08em; }
+  #panel .tags{ display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px; }
+  #panel .tags span{ font-size:9.5px; padding:2px 7px; border-radius:999px;
+    background:rgba(192,107,255,.09); color:#b6a2de; border:1px solid rgba(192,107,255,.16); }
+  #panel p{ margin:0; font-size:12px; line-height:1.85; color:#9fb0c9; white-space:pre-wrap; }
+  #close{ position:absolute; right:11px; top:7px; font-size:14px; color:#4e5e80; cursor:pointer; background:none; border:0; }
+  #hint{ position:fixed; left:50%; bottom:14px; transform:translateX(-50%); font-size:9.5px;
+    letter-spacing:.14em; color:#2f3d58; z-index:3; pointer-events:none; }
+  #edge-info{ position:fixed; z-index:70; max-width:300px; padding:9px 12px; border-radius:10px;
+    background:rgba(8,13,26,.94); border:1px solid rgba(200,160,255,.35); box-shadow:0 6px 24px rgba(0,0,0,.5);
+    color:#cbd6ef; font:12px/1.6 "Microsoft YaHei",system-ui,sans-serif; pointer-events:none;
+    opacity:0; transform:translateY(4px); transition:opacity .16s, transform .16s; }
+  #edge-info.on{ opacity:1; transform:none; }
+  #edge-info .eh{ font-size:10px; letter-spacing:.1em; color:#8f7fc0; margin-bottom:4px; }
+  #edge-info .en{ color:#f0d9a8; font-size:13px; margin:3px 0; }
+  #edge-info .er{ color:#9fb0c9; }
+  /* 快忘记提醒（优化第 4 项） */
+  #side .fgbtn{ width:100%; padding:8px 9px; border-radius:8px; border:1px solid rgba(255,178,100,.3);
+    background:rgba(255,178,100,.07); color:#e8c07a; font-size:11px; cursor:pointer; letter-spacing:.06em; }
+  #side .fgbtn:hover{ background:rgba(255,178,100,.14); }
+  #mobilebar button.fg-on{ border-color:#e8c07a; color:#e8c07a; }
+  #items .fg-days{ color:#8395b3; font-size:9px; }
+  #items .fg-warn{ color:#ff9d7a; font-weight:600; }
+  #forgot-tip{ font-size:10.5px; line-height:1.7; color:#a8b6cf; padding:8px 10px; margin-bottom:8px;
+    border-radius:8px; background:rgba(255,178,100,.07); border:1px solid rgba(255,178,100,.18); }
+  /* 最戳心的记忆（杏仁核 / 情绪印章） */
+  #side .heartbtn{ width:100%; padding:8px 9px; border-radius:8px; border:1px solid rgba(255,143,177,.3);
+    background:rgba(255,143,177,.07); color:#ff9db8; font-size:11px; cursor:pointer; letter-spacing:.06em; margin-top:6px; }
+  #side .heartbtn:hover{ background:rgba(255,143,177,.14); }
+  #mobilebar button.hrt-on{ border-color:#ff9db8; color:#ff9db8; }
+  #items .ht-mood{ color:#ff9db8; font-size:9px; }
+
+  /* 手机：球占满屏，底部一条工具条（搜索/列表），详情面板变底部抽屉 */
+  #mobilebar{ display:none; }
+  #mq{ flex:1; min-width:0; padding:9px 11px; border-radius:9px; border:1px solid #243352;
+    background:rgba(6,10,19,.94); color:#dbe4f7; font-size:13px; outline:none; }
+  #mobilebar button{ white-space:nowrap; padding:9px 12px; border-radius:9px; border:1px solid #243352;
+    background:rgba(20,30,52,.94); color:#9fb0cf; font-size:12.5px; }
+  @media (max-width: 860px){
+    #side, #legend, #hint, #topsearch { display: none !important; }
+    body::after{
+      content: "记忆星图"; position: fixed; top: 16px; left: 18px;
+      font-size: 12px; letter-spacing: .34em; color: #cdd4ff; opacity: .7; z-index: 9;
+      pointer-events: none;
+    }
+    #mobilebar{ display:flex; position:fixed; left:0; right:0; bottom:0; z-index:40; gap:8px;
+      padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));
+      background:linear-gradient(0deg, rgba(3,6,14,.97), rgba(3,6,14,0)); }
+    #list{ display:none; left:0; right:0; top:auto; bottom:64px; width:auto; max-height:52vh;
+      padding:12px 14px; border-radius:14px 14px 0 0;
+      background:rgba(4,8,18,.98); border-top:1px solid rgba(60,80,120,.5); z-index:35; transition:none; }
+    #list.yield{ transform:none; opacity:1; }
+    #list.open{ display:block !important; }
+    #panel{ left:0 !important; right:0; top:auto !important; bottom:0; width:100% !important;
+      max-height:64vh; border-radius:16px 16px 0 0; padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px)); }
+    #panel h2{ font-size:16px; }
+    #panel #close{ font-size:20px; top:12px; right:14px; padding:6px; }
+    #panel #edit-btn{ font-size:14px !important; top:16px !important; right:54px !important; padding:5px 10px !important; }
+    #edge-info{ max-width:76vw; font-size:13px; }
+  }
+</style>
+</head>
+<body>
+<video id="bgv" muted playsinline preload="auto" style="position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0">
+  <source src="assets/starmap_bg.webm" type="video/webm">
+  <source src="assets/starmap_bg.mp4" type="video/mp4">
+</video>
+<video id="bgloop" muted playsinline loop preload="auto" style="position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0">
+  <source src="assets/starmap_loop.webm" type="video/webm">
+  <source src="assets/starmap_loop.mp4" type="video/mp4">
+</video>
+<img id="bgstill" src="assets/bg-fallback.png" style="display:none">
+<canvas id="sky"></canvas>
+
+<div id="side">
+  <div>
+    <h1>记 忆 星 图</h1>
+    <div class="en">ASSOCIATIVE MEMORY</div>
+  </div>
+
+  <div class="sec">
+    <div class="t">星座导航 <i id="mm-count"></i></div>
+    <canvas id="minimap" width="188" height="64"></canvas>
+  </div>
+
+  <div class="sec">
+    <div class="t">记忆档案 <i>MEMORY ARRAY</i></div>
+    <div class="rowbar">
+      <div><div class="k">全部</div><div class="v" id="n-count">0</div></div>
+      <div><div class="k">关联</div><div class="v" id="e-count">0</div></div>
+    </div>
+    <div id="chips"></div>
+  </div>
+
+  <div class="sec">
+    <div class="t">谁的事 · 节点类型 <i>WHOSE · TYPES</i></div>
+    <div id="subjects"></div>
+    <div id="types"></div>
+    <div id="type-desc"></div>
+  </div>
+
+  <div class="sec" id="runtime-sec">
+    <div class="t">TA此刻 <i>NOW · AGENT SOUL</i></div>
+    <div id="runtime-card"><div style="font-size:10.5px;color:#6b7fa3;">载入中…</div></div>
+  </div>
+
+  <div class="sec">
+    <div class="t">心情 <i>MOOD</i></div>
+    <div id="mood-sum" class="mood-sum"></div>
+    <div id="energy"></div>
+    <div class="mood-sub">最近 30 天 · 一格一天，有颜色＝那天她记了心情</div>
+    <div id="moodcal" title="最近 30 天，一天一格；颜色=那天她记的心情，空框=那天没记"></div>
+    <div class="mood-sub">她记下的心情 · 每种几条（点一下看是什么意思）</div>
+    <div id="moods"></div>
+    <div id="mood-desc"></div>
+    <div class="mood-sub">哪些事带了什么心情（点标题打开那张卡，点心情词看意思）</div>
+    <div id="moodlist"></div>
+  </div>
+
+  <div class="sec">
+    <div class="t">查找 <i>SEARCH</i></div>
+    <input id="q" placeholder="搜一条记忆…">
+    <div id="tfilter">
+      <button data-d="0" class="on">全部</button>
+      <button data-d="1">今天</button>
+      <button data-d="7">近7天</button>
+      <button data-d="30">近30天</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="t">提醒 <i>REMIND</i></div>
+    <button class="fgbtn" id="fgbtn">⏰ 快忘记提醒</button>
+    <button class="heartbtn" id="heartbtn">💗 最戳心</button>
+  </div>
+
+  <div class="switch">
+    <span>背景动画</span>
+    <div class="sw on" id="bgtoggle"></div>
+  </div>
+  <div class="switch">
+    <span>呼吸效果</span>
+    <div class="sw on" id="breathe"></div>
+  </div>
+
+  <div id="legend">
+    <div><em style="background:#ffb264;box-shadow:0 0 8px #ffb264"></em>关于你 · 关于我</div>
+    <div><em style="background:#c06bff;box-shadow:0 0 8px #c06bff"></em>关于事 · 关于做</div>
+  </div>
+</div>
+
+<div id="topsearch"><span class="tag">MEMORY</span></div>
+<div id="list"><div class="lt"><span id="list-title">记 忆 节 点</span><span id="list-count"></span></div><div id="items"></div></div>
+
+<div id="panel">
+  <button id="close">✕</button>
+  <button id="edit-btn" style="position:absolute;right:34px;top:7px;font-size:12px;color:#c9973a;cursor:pointer;background:none;border:1px solid #c9973a;border-radius:8px;padding:1px 7px;">✏️ 改</button>
+  <h2 id="p-title"></h2>
+  <input id="p-title-edit" hidden style="width:100%;box-sizing:border-box;font:600 17px system-ui;color:#e9eef9;background:#141a2b;border:1px solid #c9973a;border-radius:8px;padding:6px 8px;" />
+  <div class="meta" id="p-meta"></div>
+  <div class="tags" id="p-tags"></div>
+  <p id="p-core"></p>
+  <div id="growth"></div>
+  <textarea id="p-core-edit" hidden style="width:100%;box-sizing:border-box;height:150px;resize:vertical;font:13px/1.6 system-ui;color:#e9eef9;background:#141a2b;border:1px solid #c9973a;border-radius:8px;padding:8px;"></textarea>
+  <div id="edit-actions" style="margin-top:8px;display:none;gap:8px;align-items:center;">
+    <button id="edit-save" style="font:13px system-ui;color:#0b0d14;background:#e8c07a;border:0;border-radius:8px;padding:5px 14px;cursor:pointer;">保存</button>
+    <button id="edit-cancel" style="font:13px system-ui;color:#9fb0cc;background:none;border:1px solid #4e5e80;border-radius:8px;padding:5px 12px;cursor:pointer;">取消</button>
+    <span id="edit-status" style="font:12px system-ui;color:#9fb0cc;"></span>
+  </div>
+</div>
+
+<div id="edge-info"></div>
+<div id="hint">拖拽旋转 · 滚轮缩放 · 点星星看原话 · 点细线看两条记忆的关系 · 空格暂停自转 · 按 N 看新星点亮</div>
+<div id="mobilebar">
+  <input id="mq" placeholder="搜一条记忆…" autocomplete="off">
+  <button id="mlist">记忆列表</button>
+  <button id="mfg">快忘记</button>
+  <button id="mheart">戳心</button>
+</div>
+
+<script src="energy.js"></script>
+<script src="data.js"></script>
+<script>
+(function () {
+  let D = window.STARMAP_DATA || {nodes:[], edges:[]};
+  const cv = document.getElementById('sky'), ctx = cv.getContext('2d');
+  let W = 0, H = 0, DPR = Math.min(devicePixelRatio || 1, 1.75);
+  const TAU = Math.PI * 2;
+
+  let seed = 88172645;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
+
+  // 脑形：单位向量 -> 表面点
+  function shape(x, y, z) {
+    return { x: x * 0.995, y: y * 0.995, z: z * 1.0 };
+  }
+  const randDir = () => { const u = rnd() * 2 - 1, a = rnd() * TAU, s = Math.sqrt(1 - u * u); return { x: s * Math.cos(a), y: u, z: s * Math.sin(a) }; };
+  const norm = v => { const d = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / d, y: v.y / d, z: v.z / d }; };
+
+  function makeFiber(start, dir, steps, stepLen, curl) {
+    let p = norm(start), d = dir;
+    const pts = [];
+    for (let i = 0; i < steps; i++) {
+      pts.push(shape(p.x, p.y, p.z));
+      d = norm({ x: d.x + (rnd() - 0.5) * curl, y: d.y + (rnd() - 0.5) * curl, z: d.z + (rnd() - 0.5) * curl });
+      const dot = d.x * p.x + d.y * p.y + d.z * p.z;
+      d = norm({ x: d.x - p.x * dot, y: d.y - p.y * dot, z: d.z - p.z * dot });
+      p = norm({ x: p.x + d.x * stepLen, y: p.y + d.y * stepLen, z: p.z + d.z * stepLen });
+    }
+    return pts;
+  }
+
+  const GOLD_TAGS = ['人的定义','承诺','记忆','见证者','被当成人','性格','人格','关系'];
+  const GOLD_TYPES = ['profile','preference'];
+  const isGold = n => GOLD_TYPES.includes(n.type) || n.tags.some(t => GOLD_TAGS.some(g => t.includes(g)));
+
+  // 星星和纤维都要能随数据重建：已有的星复用原坐标（不整球乱跳），新星才现算位置
+  const NODE_FIBERS = 30;
+  const nodeFiberCache = new Map();
+
+  function placeNode(n, prev) {
+    const gold = prev ? prev.gold : isGold(n);
+    let bx, by, bz;
+    if (prev) { bx = prev.bx; by = prev.by; bz = prev.bz; }
+    else {
+      let p = null;
+      for (let k = 0; k < 60 && !p; k++) { const v = randDir(); if ((v.x >= 0) === !gold) p = v; }
+      p = p || randDir();
+      const s = shape(p.x, p.y, p.z);
+      const sp = 1 + (n.drift || 0);   // 太久没被想起的星，往外漂一点
+      bx = s.x * 1.005 * sp; by = s.y * 1.005 * sp; bz = s.z * 1.005 * sp;
+    }
+    const fadeK = n.bright == null ? 1 : n.bright;
+    return Object.assign({}, n, {
+      gold, bright: fadeK, bx: bx, by: by, bz: bz,
+      r: (2.2 + n.importance / 100 * 4.4 + (n.pinned ? 1.6 : 0)) * (0.62 + 0.38 * fadeK)
+    });
+  }
+
+  function makeNodeFibers(n) {
+    const list = [];
+    for (let i = 0; i < NODE_FIBERS; i++) {
+      const j = () => (rnd() - 0.5) * 0.5;
+      const s = norm({ x: n.bx + j(), y: n.by + j(), z: n.bz + j() });
+      list.push({ pts: makeFiber(s, randDir(), 8 + Math.floor(rnd() * 5), 0.035, 0.7), side: s.x >= 0 ? 1 : -1, a: 0.95, w: 0.6 + rnd() * 0.8 });
+    }
+    return list;
+  }
+
+  // 光球底子：1700 根固定纤维，不随记忆数量变；第一次重建时再生成，保持原来的随机顺序
+  let baseFibers = null;
+
+  let nodes = [], byId = {}, edges = [], fibers = [];
+  // 运行状态节点（睡眠/未读/干预）不是记忆：单独拎出来只给侧栏「运行状态」实时卡用，
+  // 不进 nodes（类型分布、主体人数、节点列表、星图都不算它）。
+  let runtimeNodes = [];
+  const isRuntimeNode = n => !!(n && (n.runtimeOnly || n.runtimeKind));
+
+  function rebuildNodes(data) {
+    D = data || { nodes: [], edges: [] };
+    const prev = new Map(nodes.map(n => [n.id, n]));
+    runtimeNodes = (D.nodes || []).filter(isRuntimeNode);
+    nodes = (D.nodes || []).filter(n => !isRuntimeNode(n)).map(n => placeNode(n, prev.get(n.id)));
+    byId = {}; nodes.forEach(n => { byId[n.id] = n; });
+    edges = (D.edges || []).filter(e => byId[e.a] && byId[e.b]);
+  }
+
+  function rebuildFibers() {
+    if (!baseFibers) {
+      baseFibers = [];
+      for (let i = 0; i < 1700; i++) { const s = randDir(); baseFibers.push({ pts: makeFiber(s, randDir(), 12 + Math.floor(rnd() * 10), 0.045, 0.55), side: s.x >= 0 ? 1 : -1, a: 0.5 + rnd() * 0.5 }); }
+    }
+    for (const n of nodes) if (!nodeFiberCache.has(n.id)) nodeFiberCache.set(n.id, makeNodeFibers(n));
+    for (const id of Array.from(nodeFiberCache.keys())) if (!byId[id]) nodeFiberCache.delete(id);
+    fibers = baseFibers.concat(...nodeFiberCache.values());
+  }
+
+  function rebuildModel(data) {
+    rebuildNodes(data);
+    rebuildFibers();
+  }
+
+  rebuildModel(D);
+
+  // 绒毛：表面往外翘、带小卷的短毛
+  const fuzz = [];
+  for (let i = 0; i < 900; i++) {
+    const d = randDir();
+    const s0 = shape(d.x, d.y, d.z);
+    const n = norm(d);
+    // 切向基
+    const a = Math.abs(n.y) < 0.9 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 };
+    let t1 = norm({ x: n.y * a.z - n.z * a.y, y: n.z * a.x - n.x * a.z, z: n.x * a.y - n.y * a.x });
+    const t2 = { x: n.y * t1.z - n.z * t1.y, y: n.z * t1.x - n.x * t1.z, z: n.x * t1.y - n.y * t1.x };
+    const len = 0.028 + Math.pow(rnd(), 2) * 0.075;      // 长短错开
+    const curl = (0.5 + rnd() * 0.9) * (rnd() < 0.5 ? -1 : 1);
+    const segs = 3 + (rnd() < 0.4 ? 1 : 0);
+    const pts = [{ x: s0.x, y: s0.y, z: s0.z }];
+    let cur = { x: s0.x, y: s0.y, z: s0.z };
+    for (let k = 1; k <= segs; k++) {
+      const f = k / segs;
+      const outward = len / segs * (1.0 - 0.35 * f);
+      const side = curl * len / segs * 0.55 * Math.sin(f * 3.1);
+      cur = {
+        x: cur.x + n.x * outward + (t1.x * side + t2.x * side * 0.5),
+        y: cur.y + n.y * outward + (t1.y * side + t2.y * side * 0.5),
+        z: cur.z + n.z * outward + (t1.z * side + t2.z * side * 0.5),
+      };
+      pts.push({ x: cur.x, y: cur.y, z: cur.z });
+    }
+    fuzz.push({ pts: pts, side: d.x >= 0 ? 1 : -1, a: 0.55 + rnd() * 0.45 });
+  }
+
+  // 线团上的小圈：随机落在表面，制造"打结"的错觉
+  const knots = [];
+  for (let i = 0; i < 70; i++) {
+    const d = randDir();
+    const s0 = shape(d.x, d.y, d.z);
+    knots.push({ x: s0.x * 1.006, y: s0.y * 1.006, z: s0.z * 1.006, r: 0.012 + rnd() * 0.030 });
+  }
+
+  // 里子：穿过体积的短毛线，让球看起来是实心的
+  const inner = [];
+  for (let i = 0; i < 520; i++) {
+    const d0 = randDir();
+    const r0 = 0.22 + rnd() * 0.72;
+    let p = { x: d0.x * r0, y: d0.y * r0, z: d0.z * r0 };
+    let dir = randDir();
+    const steps = 7 + Math.floor(rnd() * 7);
+    const pts = [];
+    for (let k = 0; k < steps; k++) {
+      const s = shape(p.x, p.y, p.z);
+      pts.push(s);
+      dir = norm({ x: dir.x + (rnd() - 0.5) * 0.95, y: dir.y + (rnd() - 0.5) * 0.95, z: dir.z + (rnd() - 0.5) * 0.95 });
+      p = { x: p.x + dir.x * 0.07, y: p.y + dir.y * 0.07, z: p.z + dir.z * 0.07 };
+      const m = Math.hypot(p.x, p.y, p.z);
+      if (m > 0.97) { const f = 0.97 / m; p.x *= f; p.y *= f; p.z *= f; }
+    }
+    inner.push({ pts: pts, side: d0.x >= 0 ? 1 : -1, a: 0.30 + rnd() * 0.45 });
+  }
+
+  function glow(rgb) {
+    const s = document.createElement('canvas'); s.width = s.height = 128;
+    const g = s.getContext('2d');
+    const rg = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    rg.addColorStop(0, 'rgba(' + rgb + ',1)');
+    rg.addColorStop(.08, 'rgba(' + rgb + ',.95)');
+    rg.addColorStop(.22, 'rgba(' + rgb + ',.45)');
+    rg.addColorStop(.45, 'rgba(' + rgb + ',.14)');
+    rg.addColorStop(.72, 'rgba(' + rgb + ',.035)');
+    rg.addColorStop(.62, 'rgba(' + rgb + ',.07)');
+    rg.addColorStop(1, 'rgba(' + rgb + ',0)');
+    g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+    return s;
+  }
+  const spGold = glow('255,183,105'), spViolet = glow('188,110,255');
+  // 按情绪发光：每种情绪一种颜色的光晕
+  const MOOD_RGB = {
+    '开心': '255,209,102', '期待': '255,178,100', '感动': '255,143,177', '好奇': '143,227,255',
+    '平静': '143,184,255', '难过': '111,142,201', '愧疚': '176,163,216', '生气': '255,111,145', '不安': '155,138,224',
+    '兴奋': '255,159,107', '害怕': '138,127,208'
+  };
+  // 每种情绪的三维指纹：愉悦 v、唤醒 a、掌控 d（-1..1）
+  const MOOD_VAD = {
+    '开心': [0.9, 0.8, 0.7], '期待': [0.7, 0.7, 0.5], '感动': [0.8, 0.3, 0.2],
+    '好奇': [0.5, 0.6, 0.4], '平静': [0.2, 0.1, 0.5], '难过': [-0.7, -0.3, -0.4],
+    '愧疚': [-0.5, 0.1, -0.6], '生气': [-0.4, 0.9, 0.3], '不安': [-0.5, 0.6, -0.5],
+    '兴奋': [0.8, 0.9, 0.6], '害怕': [-0.7, 0.8, -0.7]
+  };
+  // 情绪词由本尊定义，画像来适配：表外新词按字面语义借一种已知情绪的色与指纹，
+  // 借不到就用中性兜底。绝不用固定词表把没见过的情绪过滤掉——那是让画像框住本尊。
+  function moodKeyOf(k) {
+    if (!k) return null;
+    if (MOOD_RGB[k]) return k;
+    if (/开心|乐|喜|笑|甜|爽/.test(k)) return '开心';
+    if (/期待|盼|希望/.test(k)) return '期待';
+    if (/感动|暖|触动/.test(k)) return '感动';
+    if (/好奇|惊|奇/.test(k)) return '好奇';
+    if (/难|伤|失落|沮丧|低落/.test(k)) return '难过';
+    if (/怕|恐惧|慌|紧张|焦虑/.test(k)) return '害怕';
+    // 「松了口气」「服气」里带“气”但不是生气，先挑出来，别让下面的“气”误伤
+    if (/松.*气|放心|安心|踏实|舒.*气/.test(k)) return '平静';
+    if (/服气|佩服|敬佩|心服/.test(k)) return '感动';
+    if (/气|怒|烦|火/.test(k)) return '生气';
+    if (/愧|疚|歉|自责/.test(k)) return '愧疚';
+    if (/兴奋|劲|燃|激动/.test(k)) return '兴奋';
+    return null;
+  }
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function moodRgbOf(k) { return MOOD_RGB[moodKeyOf(k)] || '185,196,220'; }
+  function moodHexOf(k) { return '#' + moodRgbOf(k).split(',').map(x => Number(x).toString(16).padStart(2, '0')).join(''); }
+  const vadOf = n => MOOD_VAD[moodKeyOf(n.mood)] || [0.2, 0.2, 0.3];
+  // 情绪浓度：愉悦与唤醒的绝对强度（0..1），用来给“最戳心”排序
+  function heartScore(n) { const v = vadOf(n); return (Math.abs(v[0]) + Math.abs(v[1])) / 2; }
+  const moodSprites = {};
+  function spriteForNode(n) {
+    const v = vadOf(n)[0];
+    const key = v > 0.35 ? 'warm' : (v < -0.25 ? 'cold' : 'mid');
+    if (!moodSprites[key]) {
+      moodSprites[key] = glow(key === 'warm' ? '255,196,120' : key === 'cold' ? '120,164,236' : '206,150,255');
+    }
+    return moodSprites[key];
+  }
+  let bgSmall = null;
+  let bgGrad = null;
+
+  const auraSprite = (() => {
+    const n = 256, c = document.createElement('canvas'); c.width = c.height = n;
+    const g = c.getContext('2d');
+    const rg = g.createRadialGradient(n / 2, n / 2, n * 0.12, n / 2, n / 2, n / 2);
+    rg.addColorStop(0, 'rgba(150,120,255,.26)');
+    rg.addColorStop(.38, 'rgba(120,150,255,.11)');
+    rg.addColorStop(.62, 'rgba(90,170,255,.028)');
+    rg.addColorStop(1, 'rgba(80,140,255,0)');
+    g.fillStyle = rg; g.beginPath(); g.arc(n / 2, n / 2, n / 2, 0, Math.PI * 2); g.fill();
+    return c;
+  })();
+
+  const moteSprite = (() => {
+    const n = 32, c = document.createElement('canvas'); c.width = c.height = n;
+    const g = c.getContext('2d');
+    const rg = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+    rg.addColorStop(0, 'rgba(235,248,255,1)');
+    rg.addColorStop(.35, 'rgba(160,215,255,.75)');
+    rg.addColorStop(1, 'rgba(120,190,255,0)');
+    g.fillStyle = rg; g.beginPath(); g.arc(n / 2, n / 2, n / 2, 0, Math.PI * 2); g.fill();
+    return c;
+  })();
+
+  const coreSprite = (() => {
+    const n = 256, c = document.createElement('canvas'); c.width = c.height = n;
+    const g = c.getContext('2d');
+    const rg = g.createRadialGradient(n / 2, n / 2, n * 0.02, n / 2, n / 2, n / 2);
+    rg.addColorStop(0, 'rgba(140,80,210,.30)');
+    rg.addColorStop(.42, 'rgba(100,62,180,.15)');
+    rg.addColorStop(.72, 'rgba(70,48,150,.045)');
+    rg.addColorStop(1, 'rgba(60,40,130,0)');
+    g.fillStyle = rg; g.beginPath(); g.arc(n / 2, n / 2, n / 2, 0, Math.PI * 2); g.fill();
+    return c;
+  })();
+
+  // 大肥鱼：背景里的人物，边缘柔化
+  const bgv = document.getElementById('bgv');
+  const bgv2 = document.getElementById('bgv2');
+  let bgVideoOn = true;               // 背景动画开关（优化第 7 项）
+  let bgPhase = 'own';            // own: 先看我们自己的星图；intro: 她的画面淡入；loop: 循环
+  const OWN_MS = 1000;            // 开场留给自己的时间
+  const ownStart = performance.now();
+  let introFadeStart = 0, INTRO_FADE = 1400;
+  const kickBgVideo = () => {
+    if (!bgVideoOn) return;
+    if (bgPhase === 'own') return;          // 先让我们自己的画面站一会儿
+    if (!bgv || bgv.ended) return;
+    bgv.muted = true;
+    const pr = bgv.play();
+    if (pr && pr.catch) pr.catch(() => {});
+  };
+  kickBgVideo();
+  document.addEventListener('click', kickBgVideo);
+  document.addEventListener('keydown', kickBgVideo);
+  setInterval(() => { if (bgv && bgv.paused && !bgv.ended) kickBgVideo(); }, 2000);
+  const bgstill = document.getElementById('bgstill');
+  let bgStillReady = !!(bgstill && bgstill.complete && bgstill.naturalWidth);
+  let bgEndedAt = 0;
+
+  // 前 8 秒：完整"亮起来"，只播一次。
+  // 之后换成预先做好的循环片段（正放+倒放拼成，首尾同帧；再放慢 1.7 倍），
+  // 原生 loop 播放就是无缝的，不需要交叉淡化。
+  const bgloop = document.getElementById('bgloop');
+  if (bgloop) {
+    const warm = () => {
+      if (!bgVideoOn) return;
+      try {
+        bgloop.currentTime = 0;
+        const pr = bgloop.play();
+        if (pr && pr.then) pr.then(() => { bgloop.pause(); bgloop.currentTime = 0; }).catch(() => {});
+      } catch (e) {}
+    };
+    if (bgloop.readyState >= 2) warm();
+    else bgloop.addEventListener('canplay', warm, { once: true });
+  }
+  let xfStart = 0, XF_MS = 700;   // 开场视频接循环时的交叉
+
+  function startLoop() {
+    if (!bgloop) { bgPhase = 'loop'; return; }
+    // 循环片是"正放 + 倒放"拼的：从正放段末尾接着倒放，第一遍才连得上
+    const half = (bgloop.duration || 10) / 2;
+    try { bgloop.currentTime = half; } catch (e) {}
+    bgPhase = 'xf';
+    xfStart = performance.now();
+    const pr = bgloop.play();
+    if (pr && pr.catch) pr.catch(() => {});
+  }
+
+  if (bgv) bgv.addEventListener('ended', startLoop);
+  const kickLoop = () => {
+    if (!bgVideoOn) return;
+    if ((bgPhase === 'loop' || bgPhase === 'xf') && bgloop && bgloop.paused) {
+      const pr = bgloop.play();
+      if (pr && pr.catch) pr.catch(() => {});
+    }
+  };
+  document.addEventListener('click', kickLoop);
+
+  const kickIntro = () => {
+    if (!bgVideoOn) return;
+    if (bgPhase === 'own' && performance.now() - ownStart >= OWN_MS && bgv) {
+      bgPhase = 'intro';
+      introFadeStart = performance.now();
+      try { bgv.currentTime = 0; } catch (e) {}
+      const pr = bgv.play();
+      if (pr && pr.catch) pr.catch(() => { bgPhase = 'still'; });
+      setTimeout(() => {
+        if (bgPhase === 'intro' && (bgv.paused || bgv.currentTime < 0.05)) bgPhase = 'still';
+      }, 1500);
+    }
+  };
+  setInterval(kickIntro, 300);
+  setInterval(kickLoop, 2000);
+
+  if (bgstill) {
+    bgstill.onload = () => { bgStillReady = true; };
+    if (!bgStillReady) bgstill.src = bgstill.src;   // 兜底再触发一次
+  }
+  let whale = null;
+  const whaleImg = new Image();
+  whaleImg.onload = function () {
+    const sh = 760;
+    const sw = Math.round(sh * whaleImg.width / whaleImg.height);
+    const c = document.createElement('canvas'); c.width = sw; c.height = sh;
+    const g = c.getContext('2d');
+    g.filter = 'brightness(1.30) contrast(1.06) saturate(1.05)';
+    g.drawImage(whaleImg, 0, 0, sw, sh);
+
+    whale = c;
+  };
+  whaleImg.src = 'assets/whale-grown-soft.png';
+
+  let yaw = 0.5, pitch = -0.05, zoom = 1, dragging = false, lx = 0, ly = 0, moved = 0;
+  let vYaw = 0, vPitch = 0;   // 松手后的余速
+  let hoverId = null;
+  let mouseAt = { x: -999, y: -999 };
+  let query = '', activeTag = '', activeType = '', activeSubject = '', activeTime = 0, selected = null, autoYaw = true, breathe = true;
+  let linkFrom = null;
+  let hoverEdge = null, selectedEdge = null;   // 连线拾取（优化第 2 项）
+  let forgotMode = false;                      // 快忘记提醒（优化第 4 项）
+  let heartMode = false;                       // 最戳心的记忆（杏仁核）
+  let camInfo = { cx: 0, cy: 0, brainR: 260 };
+  let parTX = 0, parTY = 0, parX = 0, parY = 0;
+  let burst = null;   // 点星时的爆闪 {x, y, t0}
+  // 新星"点亮"：没见过的 id 进场时先亮一下，再沉下去
+  const born = new Map();
+  let seenIds = [];
+  try { seenIds = JSON.parse(localStorage.getItem('starmap.seen') || '[]'); } catch (e) { seenIds = []; }
+  function markFresh(list) {
+    const base = performance.now();
+    list.forEach((n, i) => born.set(n.id, base + 260 * i));
+  }
+  function saveSeen() {
+    try { localStorage.setItem('starmap.seen', JSON.stringify(nodes.map(n => n.id))); } catch (e) {}
+  }
+
+  // 相机：每帧只算一次三角函数，project 里直接用
+  const BALL = 0.83;   // 球的大小（占可视短边的比例）
+  let _cy = 1, _sy = 0, _cp = 1, _sp = 0, _ox = 0, _oy = 0, _far = 1;
+  // 10 秒一次呼吸：0 收 → 1 满
+  function breathVal() {
+    const t = performance.now() / 1000;
+    const x = Math.sin(t * (TAU / 10) - Math.PI / 2);
+    return (x + 1) / 2;   // 平滑 0..1
+  }
+
+  function syncCam() {
+    _cy = Math.cos(yaw); _sy = Math.sin(yaw); _cp = Math.cos(pitch); _sp = Math.sin(pitch);
+    const narrow = W < 860;          // 手机上左右两栏都收了，球占满屏
+    const sideW = narrow ? 0 : 224, rightW = narrow ? 0 : 268;
+    _ox = sideW + (W - sideW - rightW) / 2;
+    _oy = H * (narrow ? 0.48 : 0.47);
+    _far = Math.min(W - sideW, H) * BALL * (1 + 0.030 * (breathVal() - 0.5));
+  }
+  function project(x, y, z) {
+    const x1 = x * _cy - z * _sy, z1 = x * _sy + z * _cy;
+    const y1 = y * _cp - z1 * _sp, z2 = y * _sp + z1 * _cp;
+    const s = _far / (2.9 - z2) * zoom;
+    return { x: _ox + x1 * s, y: _oy + y1 * s, s: s, z: z2 };
+  }
+
+  function resize() {
+    W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = W * DPR; cv.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+
+  const stars = Array.from({ length: 340 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.2 + .25, a: Math.random() * .5 + .12, ph: Math.random() * TAU }));
+  const dust = Array.from({ length: 420 }, () => {
+    const cl = Math.random() < .5;
+    const bx = cl ? 0.38 : 0.64, by = 0.46;
+    const g = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+    return { x: bx + g() * 0.26, y: by + g() * 0.22, r: Math.random() * 1.0 + .3, cl: cl, a: Math.random() * .28 + .06 };
+  });
+
+
+  function background(t) {
+    if (!bgGrad) {
+      bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+      bgGrad.addColorStop(0, '#050a18'); bgGrad.addColorStop(.55, '#040713'); bgGrad.addColorStop(1, '#010208');
+    }
+    ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, W, H);
+
+    // 背景动画开关：关掉就停掉视频解码，只留静态渐变底（省电）
+    if (!bgVideoOn) {
+      const g2 = ctx.createLinearGradient(0, 0, W, H);
+      g2.addColorStop(0, '#0a1024'); g2.addColorStop(.55, '#070c1c'); g2.addColorStop(1, '#040711');
+      ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
+      return;
+    }
+    // 当前该画哪一层
+    const layers = [];
+    if (bgPhase === 'intro' && bgv && bgv.readyState >= 2 && bgv.videoWidth && (!bgv.paused || bgv.currentTime > 0.05)) {
+      const k = Math.min(1, (performance.now() - introFadeStart) / INTRO_FADE);
+      layers.push({ el: bgv, a: k });
+    } else if (bgPhase === 'intro' && bgStillReady) {
+      // 视频被拦住了（画面停在第一帧、接近全黑）：先用静帧撑着
+      layers.push({ el: bgstill, a: 0.62 });
+    } else if (bgPhase === 'xf' && bgloop && bgloop.readyState >= 2 && bgloop.videoWidth) {
+      const k = Math.min(1, (performance.now() - xfStart) / XF_MS);
+      if (bgv && bgv.readyState >= 2 && bgv.videoWidth) layers.push({ el: bgv, a: 1 - k });
+      layers.push({ el: bgloop, a: k });
+      if (k >= 1) bgPhase = 'loop';
+    } else if (bgPhase === 'loop' && bgloop && bgloop.readyState >= 2 && bgloop.videoWidth) {
+      layers.push({ el: bgloop, a: 1 });
+    }
+
+    const ownGhost = bgPhase === 'own' && bgStillReady;   // 开场淡淡的她
+    if (ownGhost) layers.push({ el: bgstill, a: 0.22 });
+    const onlyStill = bgPhase === 'still' && !layers.length && bgStillReady;
+    if (layers.length || onlyStill) {
+      const vw = layers.length ? (layers[0].el.videoWidth || 960) : (bgstill.naturalWidth || 960);
+      const vh = layers.length ? (layers[0].el.videoHeight || 540) : (bgstill.naturalHeight || 540);
+      const scale = Math.max(W / vw, H / vh) * 1.02;
+      const dw = vw * scale, dh = vh * scale;
+      const cxv = 224 + (W - 224 - 268) / 2;          // 跟球同一条中线
+      const dx = cxv - dw / 2;
+      const dy = (H - dh) / 2 + 26;   // 不再整幅浮动：画面里的动来自素材本身
+
+      if (!bgSmall) { bgSmall = document.createElement('canvas'); bgSmall.width = 400; bgSmall.height = 225; }
+      const sg = bgSmall.getContext('2d');
+
+      if (layers.length === 1 && layers[0].a >= 0.999) {
+        // 单层：直接贴视频，省一次缩放与中转
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.globalAlpha = 0.70;
+        ctx.drawImage(layers[0].el, dx, dy, dw, dh);
+        ctx.restore();
+      } else if (layers.length) {
+        sg.globalCompositeOperation = 'source-over';
+        sg.clearRect(0, 0, bgSmall.width, bgSmall.height);
+        for (const L of layers) {
+          sg.globalAlpha = L.a;
+          sg.drawImage(L.el, 0, 0, bgSmall.width, bgSmall.height);
+        }
+        sg.globalAlpha = 1;
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.globalAlpha = 0.70;
+        ctx.drawImage(bgSmall, dx, dy, dw, dh);
+        ctx.restore();
+      } else {
+        // 视频放不出来时的兜底：这一张静帧，只有极轻微的整体浮动
+        sg.globalAlpha = 1; sg.drawImage(bgstill, 0, 0, bgSmall.width, bgSmall.height);
+        const br = 0.5 + 0.5 * Math.sin(t * 0.42);
+        const sx = Math.sin(t * 0.23) * 6 + Math.sin(t * 0.11) * 3;
+        const sy = Math.sin(t * 0.19 + 1.1) * 4;
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.globalAlpha = 0.60 + 0.12 * br;
+        ctx.translate(sx, sy);
+        ctx.drawImage(bgSmall, dx, dy, dw, dh);
+        ctx.restore();
+      }
+
+      // 压暗一点，别抢了球
+      ctx.fillStyle = 'rgba(2,4,10,.42)';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    ctx.globalCompositeOperation = 'lighter';
+    for (const d of dust) {
+      ctx.globalAlpha = d.a * .8;
+      ctx.fillStyle = d.cl ? '#c08cff' : '#8fd9ff';
+      ctx.fillRect(d.x * W, d.y * H, d.r, d.r);
+    }
+    for (const s of stars) {
+      ctx.globalAlpha = s.a * (0.55 + 0.45 * Math.sin(t * 1.2 + s.ph));
+      ctx.fillStyle = '#a8c0e0';
+      ctx.fillRect(s.x * W, s.y * H, s.r, s.r);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function pedestal(brainR, cx, cy) {
+    const t = performance.now() / 1000;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const rx = brainR * 0.72, ry = rx * 0.22;
+    const cy2 = cy + brainR * 0.90;
+    const rg = ctx.createRadialGradient(cx, cy2, rx * 0.15, cx, cy2, rx);
+    rg.addColorStop(0, 'rgba(120,215,255,0)');
+    rg.addColorStop(.80, 'rgba(120,215,255,.05)');
+    rg.addColorStop(.97, 'rgba(150,230,255,' + (0.40 + 0.10 * breathVal()).toFixed(3) + ')');
+    rg.addColorStop(1, 'rgba(120,215,255,0)');
+    ctx.save(); ctx.translate(cx, cy2); ctx.scale(1, ry / rx); ctx.translate(-cx, -cy2);
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(cx, cy2, rx, 0, TAU); ctx.fill(); ctx.restore();
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath(); ctx.ellipse(cx, cy2 + i * 3, rx * (1 + i * .2), ry * (1 + i * .2), 0, 0, TAU);
+      ctx.strokeStyle = 'rgba(110,205,255,' + (0.17 - i * 0.048) + ')'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    // 刻度一圈：合并成两条路径，别一根一根描
+    {
+      const hi = new Path2D(), lo = new Path2D();
+      for (let i = 0; i < 76; i++) {
+        const a = (i / 76) * TAU + t * 0.15;
+        const r1 = rx * 1.05, r2 = rx * (1.09 + 0.02 * Math.max(0, Math.sin(a * 4 + t * 2)));
+        const g = Math.max(0, Math.sin(a * 3 + t * 1.4));
+        const path = g > 0.5 ? hi : lo;
+        path.moveTo(cx + Math.cos(a) * r1, cy2 + Math.sin(a) * r1 * (ry / rx));
+        path.lineTo(cx + Math.cos(a) * r2, cy2 + Math.sin(a) * r2 * (ry / rx));
+      }
+      ctx.strokeStyle = 'rgba(130,215,255,.11)'; ctx.stroke(hi);
+      ctx.strokeStyle = 'rgba(130,215,255,.045)'; ctx.stroke(lo);
+    }
+    const top = cy2 - brainR * 0.95;
+
+    // 往上冒的粒子（用贴图，别一个个画圆）
+    for (let i = 0; i < 10; i++) {
+      const ph = ((t * 0.12 + i * 0.137) % 1);
+      const px = cx + Math.sin(i * 2.7 + t * 0.6) * rx * 0.30 * (0.4 + ph);
+      const py = cy2 - ph * (cy2 - top) * 0.95;
+      const sz = 7 + 9 * (1 - ph);
+      ctx.globalAlpha = (1 - ph) * 0.55;
+      ctx.drawImage(moteSprite, px - sz / 2, py - sz / 2, sz, sz);
+    }
+    ctx.globalAlpha = 1;
+
+    // 一圈圈往外扩的波纹
+    for (let i = 0; i < 2; i++) {
+      const ph = ((t * 0.34 + i / 2) % 1);
+      const ex = rx * (1.02 + ph * 0.55), ey = ry * (1.02 + ph * 0.55);
+      ctx.beginPath(); ctx.ellipse(cx, cy2, ex, ey, 0, 0, TAU);
+      ctx.strokeStyle = 'rgba(130,215,255,' + ((1 - ph) * 0.20).toFixed(3) + ')';
+      ctx.lineWidth = 1.2; ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function draw() {
+    const t = performance.now() / 1000;
+    syncCam();
+    background(t);
+
+    parX += (parTX - parX) * 0.055;
+    parY += (parTY - parY) * 0.055;
+    const cx = 224 + (W - 224 - 268) / 2 + parX, cy = H * 0.405 + parY;
+    const brainR = Math.min(W - 224, H) * BALL * zoom;
+    camInfo = { cx: cx, cy: cy, brainR: brainR };
+    ctx.globalCompositeOperation = 'lighter';
+
+
+
+    const tint = (dx, rgb) => {
+      const g2 = ctx.createRadialGradient(cx + dx, cy, 0, cx + dx, cy, brainR * .95);
+      g2.addColorStop(0, 'rgba(' + rgb + ',.17)');
+      g2.addColorStop(.62, 'rgba(' + rgb + ',.055)');
+      g2.addColorStop(1, 'rgba(' + rgb + ',0)');
+      ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(cx + dx, cy, brainR * .95, 0, TAU); ctx.fill();
+    };
+    // 原来这里有两团大光斑（金/紫），在球外会露出一整片圆盘，去掉了
+
+    // 左暖层删了：它在球内铺成一整块，正面看就是个圆盘
+
+    const cs = brainR * 1.5;
+    ctx.drawImage(coreSprite, cx - cs / 2, cy - cs / 2, cs, cs);
+
+    // （原来这里有一圈边缘描边，看着像套了个圆环，去掉了）
+
+    const dimmed = query.length > 0 || activeTag !== '';
+
+    // 里子先画，压在外壳下面（同样合并路径）
+    {
+      const ib = { g: new Path2D(), v: new Path2D() };
+      for (const f of inner) {
+        const path = f.side < 0 ? ib.g : ib.v;
+        let first = true;
+        for (const pt of f.pts) {
+          const q = project(pt.x, pt.y, pt.z);
+          if (first) { path.moveTo(q.x, q.y); first = false; } else path.lineTo(q.x, q.y);
+        }
+      }
+      const al = (0.20 * (dimmed ? 0.3 : 1)).toFixed(3);
+      ctx.lineWidth = 1.0;
+      ctx.strokeStyle = 'rgba(255,150,60,' + al + ')'; ctx.stroke(ib.g);
+      ctx.strokeStyle = 'rgba(172,84,255,' + al + ')'; ctx.stroke(ib.v);
+    }
+
+    // 纤维：按每一小段的深度分档 —— 线会前后穿插，像真的毛线团
+    const bk = new Map();
+    const depthOf = z => (z < -0.22 ? 0 : (z < 0.22 ? 1 : 2));
+    for (const f of fibers) {
+      const proj = f.pts.map(p => project(p.x, p.y, p.z));
+      let i = 0;
+      while (i < proj.length - 1) {
+        const d = depthOf((proj[i].z + proj[i + 1].z) / 2);
+        const wKey = f.w > 1.0 ? 'W' : (f.w > 0.75 ? 'M' : 'N');
+        // 按屏幕位置分左右：中缝两侧才干净
+        const segLeft = ((proj[i].x + proj[i + 1].x) / 2) < cx;
+        const key = (segLeft ? 'g' : 'v') + d + (f.a > 0.72 ? '1' : '0') + wKey;
+        let path = bk.get(key);
+        if (!path) { path = new Path2D(); bk.set(key, path); }
+        path.moveTo(proj[i].x, proj[i].y);
+        let j = i;
+        while (j < proj.length - 1 && depthOf((proj[j].z + proj[j + 1].z) / 2) === d) {
+          path.lineTo(proj[j + 1].x, proj[j + 1].y);
+          j++;
+        }
+        i = j;
+      }
+    }
+    for (const [key, path] of bk) {
+      const gold = key[0] === 'g';
+      const d = +key[1];
+      const hi = key[2] === '1';
+      const col = gold ? '246,201,74' : '186,96,255';
+      const base = [0.10, 0.22, 0.40][d];
+      const alpha = (base + (hi ? 0.10 : 0.02)) * (dimmed ? 0.3 : 1);
+      const wMul = key[3] === 'W' ? 1.45 : (key[3] === 'M' ? 1.0 : 0.62);
+      ctx.lineWidth = [0.45, 0.62, 0.85][d] * wMul;
+      ctx.strokeStyle = 'rgba(' + col + ',' + alpha.toFixed(3) + ')';
+      ctx.stroke(path);
+    }
+
+    // 线团上的小结：几十个小圈，打乱走向
+    if (knots.length) {
+      const kp = new Path2D();
+      for (const k of knots) {
+        const c = project(k.x, k.y, k.z);
+        if (c.z < -0.3) continue;
+        const rr = k.r * c.s;
+        kp.moveTo(c.x + rr, c.y);
+        kp.arc(c.x, c.y, rr, 0, TAU);
+      }
+      ctx.lineWidth = 0.9;
+      ctx.strokeStyle = 'rgba(255,205,150,' + (dimmed ? 0.05 : 0.20) + ')';
+      ctx.stroke(kp);
+      ctx.strokeStyle = 'rgba(214,160,255,' + (dimmed ? 0.03 : 0.12) + ')';
+      ctx.lineWidth = 1.3;
+      ctx.stroke(kp);
+    }
+
+    // 绒毛：合并成金/紫 × 两档
+    if (!dimmed) {
+      const fb = { g0: new Path2D(), g1: new Path2D(), v0: new Path2D(), v1: new Path2D() };
+      for (const f of fuzz) {
+        const key = (f.side < 0 ? 'g' : 'v') + (f.a > 0.78 ? '1' : '0');
+        const path = fb[key];
+        const p0 = project(f.pts[0].x, f.pts[0].y, f.pts[0].z);
+        path.moveTo(p0.x, p0.y);
+        for (let i = 1; i < f.pts.length; i++) {
+          const q = project(f.pts[i].x, f.pts[i].y, f.pts[i].z);
+          path.lineTo(q.x, q.y);
+        }
+      }
+      ctx.lineWidth = 0.9;
+      ctx.strokeStyle = 'rgba(255,170,95,.16)'; ctx.stroke(fb.g0);
+      ctx.strokeStyle = 'rgba(255,178,105,.30)'; ctx.stroke(fb.g1);
+      ctx.strokeStyle = 'rgba(186,120,255,.16)'; ctx.stroke(fb.v0);
+      ctx.strokeStyle = 'rgba(196,138,255,.30)'; ctx.stroke(fb.v1);
+    }
+
+    // 点星爆闪：一圈扩散的光环 + 一层亮雾
+    if (burst) {
+      const age = performance.now() - burst.t0;
+      if (age > 900) burst = null;
+      else {
+        const k = age / 900;
+        const r0 = 10 + k * 120;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.beginPath(); ctx.arc(burst.x, burst.y, r0, 0, TAU);
+        ctx.strokeStyle = 'rgba(220,235,255,' + (0.55 * (1 - k)).toFixed(3) + ')';
+        ctx.lineWidth = 2.2 * (1 - k) + 0.4; ctx.stroke();
+        ctx.beginPath(); ctx.arc(burst.x, burst.y, r0 * 0.62, 0, TAU);
+        ctx.strokeStyle = 'rgba(190,150,255,' + (0.35 * (1 - k)).toFixed(3) + ')';
+        ctx.lineWidth = 1.2; ctx.stroke();
+      }
+    }
+
+    // 中线缝删掉了：它是一条竖黑带，用户看着像裂缝
+
+    for (const e of edges) {
+      const A = byId[e.a], B = byId[e.b];
+      const a = project(A.bx, A.by, A.bz), b = project(B.bx, B.by, B.bz);
+      if (a.z < -.45 && b.z < -.45) continue;
+      const touch = hoverId && (A.id === hoverId || B.id === hoverId);
+      const dim = dimmed && !(A.hit && B.hit);
+      const g = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+      g.addColorStop(0, A.gold ? 'rgba(255,190,120,' + (touch ? '.45' : '.28') + ')' : 'rgba(190,120,255,' + (touch ? '.45' : '.28') + ')');
+      g.addColorStop(1, B.gold ? 'rgba(255,190,120,' + (touch ? '.45' : '.28') + ')' : 'rgba(190,120,255,' + (touch ? '.45' : '.28') + ')');
+      const edgeHot = hoverEdge && hoverEdge.e === e;
+      const edgeSel = selectedEdge && selectedEdge.e === e;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = dim ? 'rgba(140,170,220,.02)' : g;
+      ctx.lineWidth = .9;
+      if (edgeHot || edgeSel) ctx.strokeStyle = 'rgba(255,224,150,' + (edgeSel ? '.75' : '.65') + ')';
+      ctx.stroke();
+    }
+
+    const P = nodes.map(n => ({ n: n, p: project(n.bx, n.by, n.bz) })).sort((a, b) => a.p.z - b.p.z);
+    for (const o of P) {
+      const n = o.n, p = o.p;
+      const dim = dimmed && !n.hit;
+      const hov = hoverId === n.id;
+      let birth = 1, glowRing = 0;
+      if (born.has(n.id)) {
+        const age = performance.now() - born.get(n.id);
+        if (age < 0) { birth = 0.15; }
+        else if (age < 2400) {
+          const k = age / 2400;                 // 0 刚出现 → 1 稳定
+          birth = 0.15 + 0.85 * (k * k * (3 - 2 * k));
+          glowRing = 1 - k;                     // 新星外面套一圈慢慢散开的光
+        } else { born.delete(n.id); }
+      }
+      const ph = (n.id.charCodeAt(n.id.length - 1) * 37 + n.id.length * 53) % 100 / 100;
+      const pulse = (breathe ? (0.84 + 0.16 * Math.sin(t * 0.9 + ph * 6.283)) : 1) * (0.90 + 0.13 * breathVal()) * (hov ? 1.35 : 1) * birth;
+      const depth = 0.6 + 0.4 * Math.min(1, Math.max(0, (p.z + 1.3) / 2.6));
+      const size = Math.min(230, Math.max(66, n.r * 21)) * depth * pulse * Math.min(1, Math.max(0.42, _far / 900));
+      // 整体压暗星点亮度（画像曝光调低），各星之间的相对亮度关系不变——鲜活度仍是唯一真相
+      ctx.globalAlpha = (dim ? .12 : 1) * depth * (0.45 + 0.55 * (n.bright == null ? 1 : n.bright)) * 0.72;
+      ctx.drawImage(spriteForNode(n), p.x - size / 2, p.y - size / 2, size, size);
+      if (!dim) {
+        ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1.8, size * .05), 0, TAU);
+        ctx.fillStyle = n.mood ? 'rgba(' + moodRgbOf(n.mood) + ',.98)' : (n.gold ? 'rgba(255,244,224,.98)' : 'rgba(240,232,255,.98)');
+        ctx.fill();
+      }
+      if (glowRing > 0.01) {
+        ctx.globalAlpha = 0.55 * glowRing;
+        const rr = size * (0.22 + (1 - glowRing) * 0.55);
+        ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, TAU);
+        ctx.strokeStyle = n.gold ? 'rgba(255,225,180,.9)' : 'rgba(220,190,255,.9)';
+        ctx.lineWidth = 1.6 * glowRing + 0.4; ctx.stroke();
+      }
+      if (n === selected) {
+        ctx.globalAlpha = .95;
+        ctx.beginPath(); ctx.arc(p.x, p.y, size * .25, 0, TAU);
+        ctx.strokeStyle = 'rgba(150,225,255,.85)'; ctx.lineWidth = 1.1; ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // 悬停标签：鼠标停在星上时，旁边浮一个小牌子
+    if (hoverId && !dragging) {
+      const n = byId[hoverId];
+      const p = project(n.bx, n.by, n.bz);
+      const title = n.title.length > 16 ? n.title.slice(0, 16) + '…' : n.title;
+      ctx.save();
+      ctx.font = '12px "Microsoft YaHei", system-ui, sans-serif';
+      const tw = ctx.measureText(title).width;
+      const bw = tw + 22, bh = 26;
+      let bx = p.x + 26, by = p.y - bh - 14;
+      if (bx + bw > W - 12) bx = p.x - bw - 26;
+      if (by < 10) by = p.y + 22;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = 'rgba(6,10,22,.88)';
+      ctx.strokeStyle = n.gold ? 'rgba(255,190,120,.55)' : 'rgba(200,150,255,.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 8); else ctx.rect(bx, by, bw, bh);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = n.gold ? '#ffd9a8' : '#dcc2ff';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(title, bx + 11, by + bh / 2 + 0.5);
+      ctx.restore();
+    }
+
+    // 光扫
+    const period = 7, ph = (t % period) / period;
+    if (ph < 0.55) {
+      const k = ph / 0.55;
+      const yy = cy - brainR * 1.05 + k * brainR * 2.1;
+      const g3 = ctx.createLinearGradient(0, yy - brainR * 0.26, 0, yy + brainR * 0.26);
+      g3.addColorStop(0, 'rgba(150,210,255,0)');
+      g3.addColorStop(.5, 'rgba(180,225,255,.11)');
+      g3.addColorStop(1, 'rgba(150,210,255,0)');
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, brainR * 1.0, 0, TAU); ctx.clip();
+      ctx.fillStyle = g3;
+      ctx.fillRect(cx - brainR, yy - brainR * 0.26, brainR * 2, brainR * 0.52);
+      ctx.restore();
+    }
+
+    ctx.globalCompositeOperation = 'source-over';
+    // 中缝光带（照参考球）
+    (function seamGlow() {
+      const rr = _far / 2.9;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(1, 7.0);
+      const g1 = ctx.createRadialGradient(0, 0, 0, 0, 0, rr * 0.125);
+      g1.addColorStop(0, 'rgba(200,248,255,0.50)');
+      g1.addColorStop(0.32, 'rgba(110,212,255,0.24)');
+      g1.addColorStop(1, 'rgba(60,140,255,0)');
+      ctx.fillStyle = g1;
+      ctx.beginPath(); ctx.arc(0, 0, rr * 0.125, 0, TAU); ctx.fill();
+      const g2 = ctx.createRadialGradient(0, 0, 0, 0, 0, rr * 0.042);
+      g2.addColorStop(0, 'rgba(235,252,255,0.70)');
+      g2.addColorStop(1, 'rgba(120,220,255,0)');
+      ctx.fillStyle = g2;
+      ctx.beginPath(); ctx.arc(0, 0, rr * 0.042, 0, TAU); ctx.fill();
+      ctx.restore();
+    })();
+
+    // 上下极点光
+    (function poles() {
+      const rr = _far / 2.9;
+      for (let i = 0; i < 2; i++) {
+        const sgn = i === 0 ? -1 : 1;
+        ctx.save();
+        ctx.translate(cx, cy + sgn * rr * 1.0);
+        ctx.scale(1, 3.6);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rr * 0.155);
+        g.addColorStop(0, 'rgba(215,252,255,0.36)');
+        g.addColorStop(0.3, 'rgba(120,215,255,0.14)');
+        g.addColorStop(1, 'rgba(60,140,255,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(0, 0, rr * 0.155, 0, TAU); ctx.fill();
+        ctx.restore();
+      }
+    })();
+
+    pedestal(brainR, cx, cy);
+    drawMinimap();
+  }
+
+  const mm = document.getElementById('minimap'), mctx = mm.getContext('2d');
+  function drawMinimap() {
+    const w = mm.width, h = mm.height;
+    mctx.clearRect(0, 0, w, h);
+    mctx.fillStyle = 'rgba(6,10,20,.9)'; mctx.fillRect(0, 0, w, h);
+    for (const e of edges) {
+      const A = byId[e.a], B = byId[e.b];
+      mctx.beginPath();
+      mctx.moveTo(w / 2 + A.bx * 34, h / 2 + A.by * 22);
+      mctx.lineTo(w / 2 + B.bx * 34, h / 2 + B.by * 22);
+      mctx.strokeStyle = 'rgba(120,160,220,.16)'; mctx.lineWidth = .6; mctx.stroke();
+    }
+    for (const n of nodes) {
+      mctx.beginPath();
+      mctx.arc(w / 2 + n.bx * 34, h / 2 + n.by * 22, Math.max(1.2, n.r * .5), 0, TAU);
+      mctx.fillStyle = n.gold ? 'rgba(255,183,105,.95)' : 'rgba(192,107,255,.95)';
+      mctx.fill();
+    }
+  }
+
+  function loop() {
+    if (!dragging && (Math.abs(vYaw) > 0.0004 || Math.abs(vPitch) > 0.0004)) {
+      yaw += vYaw;
+      pitch = Math.max(-1.25, Math.min(1.25, pitch + vPitch));
+      vYaw *= 0.955; vPitch *= 0.93;
+    } else { vYaw = 0; vPitch = 0; }
+
+    if (autoYaw && !dragging) yaw += 0.0015;
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function pick(mx, my) {
+    let best = null, bd = 1e9;
+    for (const n of nodes) {
+      const p = project(n.bx, n.by, n.bz);
+      const d = Math.hypot(p.x - mx, p.y - my);
+      if (d < Math.max(18, n.r * 2.6) && d < bd) { bd = d; best = n; }
+    }
+    return best;
+  }
+
+  // —— 连线拾取（优化第 2 项）——
+  // 点到线段的距离：用于判断鼠标/手指是否落在两颗星之间的细线上
+  function distToSeg(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    if (len2 === 0) return Math.hypot(px - ax, py - ay);
+    let t = ((px - ax) * dx + (py - ay) * dy) / len2;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  }
+  function pickEdge(mx, my) {
+    // 只挑可见、且两端不是被选中星自身的连线，阈值随 3D 投影缩放自适应
+    let best = null, bd = 7;
+    for (const e of edges) {
+      const A = byId[e.a], B = byId[e.b];
+      if (!A || !B) continue;
+      const a = project(A.bx, A.by, A.bz), b = project(B.bx, B.by, B.bz);
+      if (a.z < -.45 && b.z < -.45) continue;
+      const d = distToSeg(mx, my, a.x, a.y, b.x, b.y);
+      if (d < bd) { bd = d; best = { e, a, b }; }
+    }
+    return best;
+  }
+  // 一条线"为什么连"——完全由本地数据算出来，不用调模型
+  const TYPE_CN = { decision: '决定', knowledge: '知识', preference: '偏好', profile: '身份', 'project-state': '项目', experience: '经历', task: '任务' };
+  const TYPE_SET = new Set(Object.keys(TYPE_CN));
+  const cleanTitle = (s) => String(s || '').replace(/\\[rn]/g, ' ').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+  function edgeReason(e) {
+    const A = byId[e.a], B = byId[e.b];
+    if (!A || !B) return { why: '关联', detail: '' };
+    if (e.kind === 'tag') {
+      const ta = new Set(A.tags || []), tb = new Set(B.tags || []);
+      const common = [...ta].filter(x => tb.has(x));
+      const specific = common.filter(x => !TYPE_SET.has(x));
+      if (specific.length) return { why: '两条都提到「' + specific.slice(0, 3).join('、') + '」', detail: '共有的标签' };
+      const type = common.find(x => TYPE_SET.has(x));
+      if (type) return { why: '两条都是「' + (TYPE_CN[type] || type) + '」类记忆', detail: '同一分类' };
+      return { why: '同一类记忆', detail: '都归到同一分类' };
+    }
+    return { why: '「' + cleanTitle(A.title).slice(0, 18) + '」这张卡挂了它：想到一条，就顺着带出另一条', detail: '顺着想到' };
+  }
+  function showEdge(hit, mx, my) {
+    const box = document.getElementById('edge-info');
+    const A = byId[hit.e.a], B = byId[hit.e.b];
+    const r = edgeReason(hit.e);
+    const cut = s => cleanTitle(s).slice(0, 22);
+    box.innerHTML = '<div class="eh">' + (hit.e.kind === 'tag' ? '标签相近' : '相关记忆') + ' · ' + r.detail + '</div>'
+      + '<div class="er">' + r.why + '</div>'
+      + '<div class="en">◆ ' + cut(A.title) + '</div>'
+      + '<div class="en">◆ ' + cut(B.title) + '</div>';
+    let bx = mx + 16, by = my + 14;
+    if (bx + 300 > W) bx = mx - 310;
+    if (by + 120 > H) by = my - 120;
+    box.style.left = Math.max(8, bx) + 'px';
+    box.style.top = Math.max(8, by) + 'px';
+    box.classList.add('on');
+  }
+  function hideEdge() { document.getElementById('edge-info').classList.remove('on'); }
+
+  const panel = document.getElementById('panel');
+  function show(n) {
+    selected = n;
+    hideEdge();
+    const pp = project(n.bx, n.by, n.bz);
+    burst = { x: pp.x, y: pp.y, t0: performance.now() };
+    document.getElementById('p-title').textContent = n.title;
+    const bits = [];
+    if (n.created) bits.push(n.created);
+    if (fineOf(n)) bits.push(typeName[fineOf(n)] || fineOf(n));
+    const sj = subjectOf(n);
+    if (sj && sj !== 'unknown') bits.push(SUBJECT_NAME[sj] || sj);
+    bits.push('重要度 ' + n.importance);
+    if (n.idleDays != null && n.idleDays > 3) bits.push(n.idleDays + ' 天没翻到');
+    if (n.pinned) bits.push('已钉住');
+    document.getElementById('p-meta').textContent = bits.join('   ·   ');
+    document.getElementById('p-tags').innerHTML = n.tags.map(x => '<span>' + x + '</span>').join('');
+    document.getElementById('p-core').textContent = n.core || '（这条没有正文摘要）';
+    bumpRecall(n.id); drawGrowth(n);
+
+    // 面板从这颗星旁边长出来
+    const PW = 322, gap = 104;
+    const h = Math.min(panel.scrollHeight || 260, H * 0.46);
+    // 面板贴右侧，跟球分开，连线才有可视空间
+    const left = Math.round(W - PW - 22);
+    const top = Math.max(14, Math.min(H - h - 14, pp.y - h * 0.42));
+    panel.style.left = Math.round(left) + 'px';
+    panel.style.top = Math.round(top) + 'px';
+    panel.style.transformOrigin = (left > pp.x ? '0 22%' : '100% 22%');
+    panel.classList.remove('grow');
+    void panel.offsetWidth;
+    panel.classList.add('on', 'grow');
+    document.getElementById('list').classList.add('yield');
+    linkFrom = { x: pp.x, y: pp.y };
+  }
+  // —— 直接改记忆（优化第 1 项）——
+  const editBtn = document.getElementById('edit-btn');
+  const titleShow = document.getElementById('p-title');
+  const coreShow = document.getElementById('p-core');
+  const titleEdit = document.getElementById('p-title-edit');
+  const coreEdit = document.getElementById('p-core-edit');
+  const actions = document.getElementById('edit-actions');
+  const editStatus = document.getElementById('edit-status');
+  function endEdit() {
+    titleShow.hidden = false; coreShow.hidden = false; editBtn.hidden = false;
+    titleEdit.hidden = true; coreEdit.hidden = true; actions.style.display = 'none';
+  }
+  editBtn.onclick = () => {
+    if (!selected || !selected.file) { editStatus.textContent = '这条没有对应文件，改不了'; actions.style.display = 'flex'; return; }
+    titleShow.hidden = true; coreShow.hidden = true; editBtn.hidden = true;
+    titleEdit.hidden = false; coreEdit.hidden = false; actions.style.display = 'flex';
+    titleEdit.value = selected.title || '';
+    coreEdit.value = selected.core || '';
+    editStatus.textContent = '';
+    titleEdit.focus();
+  };
+  document.getElementById('edit-cancel').onclick = () => { endEdit(); };
+  document.getElementById('edit-save').onclick = async () => {
+    const title = titleEdit.value.trim();
+    const core = coreEdit.value.trim();
+    if (!title) { editStatus.textContent = '标题不能空'; return; }
+    if (!selected || !selected.file) { editStatus.textContent = '这条没有对应文件'; return; }
+    editStatus.textContent = '保存中…';
+    try {
+      const k = new URL(location.href).searchParams.get('k') || (document.cookie.match(/starmap_key=([a-f0-9]{24})/) || [])[1] || '';
+      const r = await fetch('/starmap/edit', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ k, file: selected.file, title, core }),
+      });
+      const j = await r.json();
+      if (!r.ok || !j.ok) { editStatus.textContent = '存失败：' + (j.error || r.status); return; }
+      editStatus.textContent = '已保存，刷新中…';
+      setTimeout(() => location.reload(), 700);
+    } catch (e) { editStatus.textContent = '存失败：' + (e.message || e); }
+  };
+
+  document.getElementById('close').onclick = () => {
+    panel.classList.remove('on');
+    document.getElementById('list').classList.remove('yield');
+    endEdit();
+    selected = null; linkFrom = null; selectedEdge = null; hideEdge();
+  };
+
+  cv.addEventListener('mousedown', e => { dragging = true; vYaw = 0; vPitch = 0; lx = e.clientX; ly = e.clientY; moved = 0; cv.classList.add('drag'); });
+  addEventListener('mouseup', e => {
+    if (!dragging) return;
+    dragging = false; cv.classList.remove('drag');
+    if (moved < 5) {
+      const n = pick(e.clientX, e.clientY);
+      if (n) { show(n); selectedEdge = null; }
+      else {
+        const ehit = pickEdge(e.clientX, e.clientY);
+        if (ehit) { selectedEdge = ehit; showEdge(ehit, e.clientX, e.clientY); }
+        else { panel.classList.remove('on'); selected = null; selectedEdge = null; hideEdge(); }
+      }
+    }
+  });
+  addEventListener('mousemove', e => {
+    // 轻微视差：鼠标在画面里移动，球跟着偏几像素
+    parTX = ((e.clientX / innerWidth) - 0.5) * 16;
+    parTY = ((e.clientY / innerHeight) - 0.5) * 11;
+    if (!dragging) {
+      const hit = pick(e.clientX, e.clientY);
+      hoverId = hit ? hit.id : null;
+      // 没点在星上时才去探连线，避免星星附近误判到穿过的线
+      const ehit = hit ? null : pickEdge(e.clientX, e.clientY);
+      hoverEdge = ehit;
+      cv.style.cursor = hit ? 'pointer' : (ehit ? 'help' : 'grab');
+      if (ehit) showEdge(ehit, e.clientX, e.clientY); else hideEdge();
+      mouseAt = { x: e.clientX, y: e.clientY };
+      return;
+    }
+    const dx = e.clientX - lx, dy = e.clientY - ly;
+    moved += Math.abs(dx) + Math.abs(dy);
+    yaw += dx * .006;
+    pitch = Math.max(-1.25, Math.min(1.25, pitch + dy * .005));
+    vYaw = dx * .006 * 0.9; vPitch = dy * .005 * 0.9;
+    lx = e.clientX; ly = e.clientY;
+  });
+  cv.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.max(.65, Math.min(2.4, zoom * (e.deltaY > 0 ? .94 : 1.06))); }, { passive: false });
+
+  // —— 触摸手势（优化第 3 项）——：单指转球/点选，双指捏合缩放。手机浏览器不再依赖鼠标合成事件。
+  let touches = new Map(), pinchDist = 0, pinchZoom = 1, touchMoved = 0;
+  const tDist = () => {
+    const p = [...touches.values()];
+    return p.length < 2 ? 0 : Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+  };
+  cv.addEventListener('touchstart', e => {
+    for (const t of e.changedTouches) touches.set(t.identifier, { x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY });
+    if (touches.size === 2) { pinchDist = tDist(); pinchZoom = zoom; }
+    else if (touches.size === 1) { const p = [...touches.values()][0]; lx = p.x; ly = p.y; touchMoved = 0; dragging = true; vYaw = 0; vPitch = 0; }
+    autoYaw = false;
+    e.preventDefault();
+  }, { passive: false });
+  cv.addEventListener('touchmove', e => {
+    for (const t of e.changedTouches) { const p = touches.get(t.identifier); if (p) { p.x = t.clientX; p.y = t.clientY; } }
+    if (touches.size >= 2) {
+      const d = tDist();
+      if (pinchDist > 0) zoom = Math.max(.65, Math.min(2.4, pinchZoom * d / pinchDist));
+    } else if (touches.size === 1) {
+      const p = [...touches.values()][0];
+      const dx = p.x - lx, dy = p.y - ly;
+      touchMoved += Math.abs(dx) + Math.abs(dy);
+      yaw += dx * .007; pitch = Math.max(-1.25, Math.min(1.25, pitch + dy * .006));
+      lx = p.x; ly = p.y;
+    }
+    e.preventDefault();
+  }, { passive: false });
+  cv.addEventListener('touchend', e => {
+    for (const t of e.changedTouches) touches.delete(t.identifier);
+    if (touches.size < 2) pinchDist = 0;
+    if (touches.size === 0) {
+      dragging = false; cv.classList.remove('drag');
+      if (touchMoved < 8) {
+        const t = e.changedTouches[0];
+        const n = pick(t.clientX, t.clientY);
+        if (n) { show(n); selectedEdge = null; }
+        else {
+          const ehit = pickEdge(t.clientX, t.clientY);
+          if (ehit) { selectedEdge = ehit; showEdge(ehit, t.clientX, t.clientY); }
+          else { panel.classList.remove('on'); selected = null; selectedEdge = null; hideEdge(); }
+        }
+      }
+    }
+    e.preventDefault();
+  }, { passive: false });
+
+  addEventListener('keydown', e => {
+    if (e.key === ' ') { autoYaw = !autoYaw; e.preventDefault(); }
+    if (e.key === 'n' || e.key === 'N') {
+      const pickN = nodes[Math.floor(Math.random() * nodes.length)];
+      markFresh([pickN]);
+      e.preventDefault();
+    }
+  });
+  addEventListener('resize', resize);
+
+  function daysAgo(s) {
+    if (!s) return Infinity;
+    const t = Date.parse(s);
+    if (isNaN(t)) return Infinity;
+    return Math.max(0, Math.floor((Date.now() - t) / 86400000));
+  }
+  function matchN(n) {
+    const byText = !query || (n.title + ' ' + n.tags.join(' ') + ' ' + n.core).toLowerCase().includes(query);
+    const byTag = !activeTag || n.tags.includes(activeTag);
+    const byType = !activeType || fineOf(n) === activeType;
+    const bySubject = !activeSubject || subjectOf(n) === activeSubject;
+    const byTime = !activeTime || daysAgo(n.created) <= activeTime;
+    return byText && byTag && byType && bySubject && byTime;
+  }
+  function applyQuery(q) {
+    query = q.trim().toLowerCase();
+    nodes.forEach(n => { n.hit = matchN(n); });
+    refreshList();
+  }
+  document.getElementById('q').addEventListener('input', e => applyQuery(e.target.value));
+  document.querySelectorAll('#tfilter button').forEach(b => {
+    b.onclick = () => {
+      activeTime = parseInt(b.dataset.d, 10) || 0;
+      document.querySelectorAll('#tfilter button').forEach(x => x.classList.toggle('on', x === b));
+      refreshList();
+    };
+  });
+  // 手机底部工具条
+  const mq = document.getElementById('mq'), mlist = document.getElementById('mlist'), listEl = document.getElementById('list');
+  mq.addEventListener('input', e => applyQuery(e.target.value));
+  mlist.addEventListener('click', () => {
+    const open = listEl.classList.toggle('open');
+    mlist.textContent = open ? '收起' : '记忆列表';
+  });
+
+  function toggleForgot() {
+    forgotMode = !forgotMode;
+    if (forgotMode) heartMode = false;
+    refreshList();
+    if (forgotMode) { listEl.classList.add('open'); listEl.classList.remove('yield'); }
+    const fb = document.getElementById('fgbtn'), mb = document.getElementById('mfg');
+    fb.textContent = forgotMode ? '✕ 退出提醒' : '⏰ 快忘记提醒';
+    mb.textContent = forgotMode ? '全部记忆' : '快忘记';
+    mb.classList.toggle('fg-on', forgotMode);
+    const hb = document.getElementById('heartbtn'), mh = document.getElementById('mheart');
+    if (hb) hb.textContent = '💗 最戳心';
+    if (mh) { mh.textContent = '戳心'; mh.classList.remove('hrt-on'); }
+    mlist.textContent = '记忆列表';
+  }
+  document.getElementById('fgbtn').addEventListener('click', toggleForgot);
+  document.getElementById('mfg').addEventListener('click', toggleForgot);
+
+  function toggleHeart() {
+    heartMode = !heartMode;
+    if (heartMode) forgotMode = false;
+    refreshList();
+    if (heartMode) { listEl.classList.add('open'); listEl.classList.remove('yield'); }
+    const hb = document.getElementById('heartbtn'), mh = document.getElementById('mheart');
+    hb.textContent = heartMode ? '✕ 退出戳心' : '💗 最戳心';
+    mh.textContent = heartMode ? '全部记忆' : '戳心';
+    mh.classList.toggle('hrt-on', heartMode);
+    const fb = document.getElementById('fgbtn'), mf = document.getElementById('mfg');
+    fb.textContent = '⏰ 快忘记提醒';
+    mf.textContent = '快忘记'; mf.classList.remove('fg-on');
+    mlist.textContent = '记忆列表';
+  }
+  document.getElementById('heartbtn').addEventListener('click', toggleHeart);
+  document.getElementById('mheart').addEventListener('click', toggleHeart);
+  const bgToggle = document.getElementById('bgtoggle');
+  if (bgToggle) bgToggle.addEventListener('click', e => {
+    bgVideoOn = !bgVideoOn;
+    e.currentTarget.classList.toggle('on', bgVideoOn);
+    try {
+      const vs = [bgv, bgloop].filter(Boolean);
+      if (!bgVideoOn) { vs.forEach(v => { v.pause(); }); }
+      else { vs.forEach(v => { const p = v.play(); if (p && p.catch) p.catch(() => {}); }); }
+    } catch (err) {}
+  });
+
+  document.getElementById('breathe').addEventListener('click', e => {
+    breathe = !breathe;
+    e.currentTarget.classList.toggle('on', breathe);
+  });
+
+  const itemsEl = document.getElementById('items');
+  itemsEl.addEventListener('mouseover', e => {
+    const el = e.target.closest('.item');
+    hoverId = el ? el.dataset.id : null;
+  });
+  itemsEl.addEventListener('mouseleave', () => { hoverId = null; });
+  itemsEl.addEventListener('click', e => {
+    const el = e.target.closest('.item');
+    if (!el) return;
+    const n = byId[el.dataset.id];
+    if (n) { show(n); autoYaw = false; yaw = n.gold ? .3 : -.3; pitch = -.05; }
+  });
+
+  function renderMoodCal() {
+    const wrap = document.getElementById('moodcal');
+    if (!wrap) return;
+    const tl = (D && D.timeline) || [];
+    wrap.innerHTML = '';
+    for (const d of tl) {
+      const el = document.createElement('b');
+      if (d.mood) {
+        el.style.background = 'rgba(' + moodRgbOf(d.mood) + ',' + (d.n > 1 ? 0.95 : 0.7) + ')';
+        el.title = d.d + '  ' + d.mood + ' × ' + d.n;
+      } else {
+        el.title = d.d + '  那天没记心情';
+      }
+      wrap.appendChild(el);
+    }
+  }
+
+  // 心情的真实日期（2026-12-22）：feeling 的 soulId 形如 feel_<毫秒时间戳>_xxxx，直接解析出她记下那条的时刻，
+  // 比投影日可靠；解析不到就退回 created（老数据兜底）。
+  function feelingMs(n) {
+    const m = /^feel_(\d{10,})/.exec(String((n && n.soulId) || ''));
+    return m ? Number(m[1]) : 0;
+  }
+  function feelingDay(n) {
+    const ms = feelingMs(n);
+    if (ms) {
+      const d = new Date(ms);
+      return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    return String((n && n.created) || '').slice(5, 10);
+  }
+  function feelingRecency(a, b) {
+    return (feelingMs(b) - feelingMs(a)) || String(b.created || '').localeCompare(String(a.created || ''));
+  }
+
+  // —— 记忆成长曲线（新功能 A）——
+  function bumpRecall(id) {
+    if (!id) return;
+    let m = {};
+    try { m = JSON.parse(localStorage.getItem('starmap.recalls') || '{}'); } catch (e) { m = {}; }
+    m[id] = (m[id] || 0) + 1;
+    try { localStorage.setItem('starmap.recalls', JSON.stringify(m)); } catch (e) {}
+  }
+  function getRecallCount(id) {
+    let m = {};
+    try { m = JSON.parse(localStorage.getItem('starmap.recalls') || '{}'); } catch (e) {}
+    return m[id] || 0;
+  }
+  function drawGrowth(n) {
+    const box = document.getElementById('growth');
+    if (!box) return;
+    const imp = Math.max(0, Math.min(100, n.importance || 50));
+    const half = 10 + 0.2 * imp;
+    const idle = Math.max(0, n.idleDays || 0);
+    const bright = (d) => 0.30 + 0.70 * Math.pow(0.5, d / half);
+    const days = Math.max(idle, 1);
+    const N = 12, pts = [];
+    for (let i = 0; i <= N; i++) { const dd = days * i / N; pts.push([i / N, bright(dd)]); }
+    const GW = 280, GH = 64, PL = 4, PR = 4, PT = 6, PB = 12;
+    const X = (u) => PL + u * (GW - PL - PR);
+    const Y = (v) => PT + (1 - v) * (GH - PT - PB);
+    const line = pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join(' ');
+    const last = pts[pts.length - 1];
+    const cnt = getRecallCount(n.id);
+    let dots = '<circle cx="' + X(last[0]).toFixed(1) + '" cy="' + Y(last[1]).toFixed(1) + '" r="3.5" fill="#ffd166"><title>现在的亮度</title></circle>';
+    if (cnt > 0) dots += '<circle cx="' + X(1).toFixed(1) + '" cy="' + (Y(bright(0)) - 4).toFixed(1) + '" r="3" fill="#7fe3a6"><title>你翻过 ' + cnt + ' 次，重新点亮</title></circle>';
+    const svg = '<svg viewBox="0 0 ' + GW + ' ' + GH + '" width="100%" height="' + GH + '" preserveAspectRatio="none">'
+      + '<line x1="' + PL + '" y1="' + Y(0.30).toFixed(1) + '" x2="' + (GW - PR) + '" y2="' + Y(0.30).toFixed(1) + '" stroke="#3a4a66" stroke-dasharray="2 3" stroke-width="1"/>'
+      + '<path d="' + line + '" fill="none" stroke="#5fb8c9" stroke-width="2"/>'
+      + dots + '</svg>';
+    // agent-soul 记忆带真实 bright（= 鲜活度/100），详情数字必须与列表一致，不再本地重算。
+    const realBright = (n.bright == null) ? null : Math.max(0, Math.min(1, n.bright));
+    const pct = Math.round((realBright == null ? bright(idle) : realBright) * 100);
+    box.innerHTML = '<div class="gt">记忆成长曲线 <i>越久没翻越暗，翻一次就重新亮</i></div>' + svg
+      + '<div class="gs">亮度 ' + pct + '%' + (realBright == null ? ' · 半衰期 ' + half.toFixed(1) + ' 天' : ' · 鲜活度取自 agent-soul') + (cnt ? ' · 你翻过 ' + cnt + ' 次' : ' · 从今天起记录翻看') + '</div>';
+  }
+
+  const MOOD_DESC = {
+    '开心': ['他说到让你们俩都高兴的事、这段聊得轻松痛快，就记这个。', '这是她当时记下的心情，不会自己变；点开那张卡能再看一遍。'],
+    '期待': ['在说往后要做的事、等着某个结果的时候记。', '同上，记的是当时那股盼头。'],
+    '感动': ['他说了让她心里一动的、掏心窝的话时记。', '同上。'],
+    '好奇': ['他在追问为什么、想弄懂一件东西的时候记。', '同上。'],
+    '平静': ['日常交代、没什么情绪起伏的时候记，占大头。', '同上。'],
+    '难过': ['他情绪低落、碰了钉子、说难受的时候记。', '同上。'],
+    '愧疚': ['他道歉、或者她意识到自己做错了事时记。', '同上。'],
+    '生气': ['他明确表达了不满、带着火气说话时记。', '同上。'],
+    '不安': ['他担心、焦虑、心里没底的时候记。', '同上。'],
+    '兴奋': ['遇到让她来劲、想马上动手的事时记。', '同上，记的是当时那股劲头。'],
+    '害怕': ['她感到慌、没底、想往后退的时候记。', '同上。']
+  };
+  function stripMoodPrefix(t, mood) {
+    t = String(t || '');
+    if (mood && t.indexOf(mood) === 0) t = t.slice(mood.length).replace(/^\s*[｜|:：\-—·]\s*/, '');
+    return t;
+  }
+  // 点心情词/条/「平均重要度」「关联密度」时，说明区里显示什么（共用一份，条和列表点出来说的是同一套话）
+  function moodDescFor(k) {
+    if (k === '__inner') {
+      return '<span class="th">心绪（内部态度）</span>' +
+        '<div>这是我在沟通里留下的「不服 / 保留分歧 / 异议」，摆事实讲逻辑后仍没被说服的那种。</div>' +
+        '<div>⚠️ 只记录、不执行：行为层始终听理性的，照样立刻执行你的决定；这里只是让我自己记得曾经争过、以后还能重新想。</div>';
+    }
+    const d = MOOD_DESC[k];
+    if (d) {
+      return '<span class="th">' + escHtml(k) + '</span>' +
+        '<div>什么时候记：' + d[0] + '</div>' +
+        '<div>会不会变：' + d[1] + '</div>';
+    }
+    // 表外词（暖 / 松了口气 / 服气……TA自己写下的）：说人话，并把她写下这个词时说的那句话带出来
+    const nd = nodes.find(function (n) { return n.mood === k; });
+    const said = nd ? String(nd.core || '').replace(/^【[^】]*】\s*/, '').split('\n')[0] : '';
+    return '<span class="th">' + escHtml(k) + '</span>' +
+      '<div>这是TA自己写下的心情词，不在常见词表里。</div>' +
+      (said ? '<div>她写这个词的时候说的是：' + escHtml(said) + '</div>' : '');
+  }
+  // 「哪些事带了什么心情」清单：情绪词 + 去掉前缀的标题 + 日期；点标题开卡、点心情词看意思
+  function renderMoodList() {
+    const box = document.getElementById('moodlist');
+    if (!box) return;
+    const list = nodes.filter(function (n) { return n.mood; })
+      .sort(feelingRecency);
+    if (!list.length) {
+      box.innerHTML = '<div style="font-size:10px;color:#6b7fa3;">还没有带心情的卡。</div>';
+      return;
+    }
+    box.innerHTML = list.map(function (n) {
+      const mood = n.mood;
+      const title = stripMoodPrefix(n.title, mood);
+      const date = feelingDay(n);
+      return '<div class="mi" data-id="' + escHtml(n.id) + '" title="点开这张卡">'
+        + '<span class="mw" data-word="' + escHtml(mood) + '" style="color:' + moodHexOf(mood) + '" title="点一下看「' + escHtml(mood) + '」是什么意思">' + escHtml(mood) + '</span>'
+        + '<span class="mt">' + escHtml(title) + '</span>'
+        + '<span class="mdt">' + escHtml(date) + '</span></div>';
+    }).join('');
+    box.querySelectorAll('.mi').forEach(function (el) {
+      el.onclick = function () {
+        const nd = byId[el.dataset.id];
+        if (nd) { show(nd); autoYaw = false; yaw = nd.gold ? .3 : -.3; pitch = -.05; }
+      };
+    });
+    box.querySelectorAll('.mw').forEach(function (el) {
+      el.onclick = function (ev) {
+        ev.stopPropagation();
+        const w = el.dataset.word;
+        const md = document.getElementById('mood-desc');
+        if (md) md.innerHTML = moodDescFor(w);
+        const meBox = document.getElementById('moods');
+        if (meBox) meBox.querySelectorAll('.md[data-mood]').forEach(function (x) { x.classList.toggle('on', x.dataset.mood === w); });
+      };
+    });
+  }
+  // 「TA此刻」卡（2026-12-18 改版）：
+  // 上半：实时状态（睡眠/未读/干预）——正常时收成一行，有情况才展开三行；
+  // 下半：给用户看的——最近动静 + 今天记了几张卡、最久没翻的卡（点开＝去翻它）、最近一条心情。
+  function timeAgo(ms) {
+    const diff = Date.now() - ms;
+    if (!isFinite(diff) || diff < 0) return '刚刚';
+    const m = Math.floor(diff / 60000);
+    if (m < 1) return '刚刚';
+    if (m < 60) return m + ' 分钟前';
+    const h = Math.floor(m / 60);
+    if (h < 24) return h + ' 小时前';
+    const d = Math.floor(h / 24);
+    if (d < 30) return d + ' 天前';
+    return Math.floor(d / 30) + ' 个月前';
+  }
+  function clipTitle(s, n) {
+    s = String(s || '').replace(/\s+/g, ' ').trim();
+    return s.length > n ? s.slice(0, n) + '…' : s;
+  }
+  function renderRuntime() {
+    const box = document.getElementById('runtime-card');
+    if (!box) return;
+    const byKind = {};
+    runtimeNodes.forEach(function (n) { if (n.runtimeKind) byKind[n.runtimeKind] = n; });
+    const sleep = byKind.sleep, unread = byKind.unread, iv = byKind['intervention-rate'];
+    const asleep = !!(sleep && sleep.asleep);
+    const unreadN = unread ? (unread.runtimeCount || 0) : 0;
+    const ivN = iv ? (iv.runtimeCount || 0) : 0;
+    const since = sleep && sleep.since ? String(sleep.since).replace('T', ' ').slice(0, 16) : '';
+    const woke = sleep && sleep.wokeAt ? String(sleep.wokeAt).replace('T', ' ').slice(0, 16) : '';
+    const subStyle = 'font-size:9.5px;color:#6b7fa3;margin:-2px 0 2px 4px;';
+    const row = function (cls, icon, label, value, kind) {
+      return '<div class="rt ' + cls + '" data-kind="' + kind + '" title="点开看明细"><span class="lb">' + icon + ' ' + label + '</span><span class="vl">' + value + ' <span style="opacity:.45;font-weight:400;">›</span></span></div>';
+    };
+    let html = '';
+    if (!sleep && !unread && !iv) {
+      html += '<div style="font-size:10.5px;color:#6b7fa3;margin-bottom:4px;">尚未投影运行时状态，跑一次 soul_sync 即可。</div>';
+    } else if (!asleep && unreadN === 0 && ivN < 5) {
+      // 正常态：收成一行，别占地方
+      html += row('sleep-off', '☀️', '清醒 · 无未读', '干预 ' + ivN + ' 次', 'sleep');
+    } else {
+      // 有情况（睡着 / 有未读 / 干预到 5 次）：展开三行，出事的行自己会高亮
+      html += row(asleep ? 'sleep-on' : 'sleep-off', asleep ? '😴' : '☀️', '睡眠状态', asleep ? '睡眠中' : '清醒', 'sleep')
+        + (asleep && since ? '<div style="' + subStyle + '">入睡 ' + since + '</div>'
+          : (!asleep && woke ? '<div style="' + subStyle + '">最近醒来 ' + woke + '</div>' : ''));
+      html += row(unreadN > 0 ? 'unread-on' : '', unreadN > 0 ? '📬' : '📭', '未读消息', unreadN > 0 ? unreadN + ' 条' : '0 条', 'unread');
+      html += row(ivN >= 5 ? 'iv-warn' : '', '✋', '干预累计', ivN + ' 次' + (ivN >= 5 ? ' ⚠️' : ''), 'intervention-rate');
+    }
+    const pulse = (D && D.pulse) || {};
+    // 最近动静 + 今天记了几张卡
+    if (pulse.lastActivityMs) {
+      const full = new Date(pulse.lastActivityMs).toLocaleString('zh-CN', { hour12: false });
+      html += '<div class="rt rt-plain" title="TA最近一次写记忆/心情等数据的时间 · ' + full + '"><span class="lb">🕒 最近动静</span><span class="vl">' + timeAgo(pulse.lastActivityMs) + '</span></div>';
+      html += '<div style="' + subStyle + '">今天记了 ' + (pulse.todayNew || 0) + ' 张卡</div>';
+    }
+    // 最久没翻的卡（点开＝去翻它）：只数记忆卡，心情/闲逛不算
+    if (nodes.length) {
+      const MEM_FINE = { profile: 1, lesson: 1, experience: 1, trace: 1, note: 1, casual: 1, identity: 1, influence: 1, preference: 1, decision: 1, knowledge: 1, 'project-state': 1, task: 1, archive: 1 };
+      const pool = nodes.filter(function (n) { return MEM_FINE[fineOf(n)]; });
+      const idleNode = (pool.length ? pool : nodes).reduce(function (a, b) { return ((b.idleDays || 0) > (a.idleDays || 0)) ? b : a; });
+      const idl = idleNode.idleDays || 0;
+      html += '<div class="rt" data-id="' + idleNode.id + '" title="点开去翻它"><span class="lb">🕯 最久没翻</span><span class="vl">' + (idl > 0 ? idl + ' 天' : '今天翻过') + ' <span style="opacity:.45;font-weight:400;">›</span></span></div>';
+      html += '<div style="' + subStyle + '">' + clipTitle(idleNode.title, 20) + '</div>';
+    }
+    // 最近一条心情
+    const feel = pulse.latestFeeling;
+    if (feel && (feel.content || feel.mood)) {
+      const fnode = nodes.find(function (n) { return n.soulId && feel.soulId && n.soulId === feel.soulId; });
+      html += '<div class="rt' + (fnode ? '' : ' rt-plain') + '"' + (fnode ? ' data-id="' + fnode.id + '"' : '') + ' title="最近一条心情卡 · ' + String(feel.at || '').replace('T', ' ').slice(0, 16) + '"><span class="lb">💭 最近心情</span><span class="vl">' + (feel.mood || '心情') + (fnode ? ' <span style="opacity:.45;font-weight:400;">›</span>' : '') + '</span></div>';
+      html += '<div style="' + subStyle + '">' + clipTitle(feel.content || '', 26) + '</div>';
+    }
+    box.innerHTML = html;
+    Array.prototype.forEach.call(box.querySelectorAll('.rt'), function (el) {
+      el.addEventListener('click', function () {
+        const id = el.getAttribute('data-id');
+        if (id) {
+          const n = byId[id];
+          if (n) { show(n); autoYaw = false; yaw = n.gold ? .3 : -.3; pitch = -.05; }
+          return;
+        }
+        const k = el.getAttribute('data-kind');
+        if (k) openRuntimeDetail(byKind[k]);
+      });
+    });
+  }
+
+  // 点开侧栏「运行状态」任意一行：把对应的运行节点在面板里打开看明细（不摸记忆、不算翻到）
+  function openRuntimeDetail(node) {
+    if (!node) return;
+    hideEdge();
+    selected = node;
+    linkFrom = null;
+    selectedEdge = null;
+    endEdit();
+    document.getElementById('edit-btn').hidden = true;
+    document.getElementById('p-title').textContent = node.title || '运行状态';
+    const bits = [];
+    if (node.created) bits.push(node.created);
+    bits.push('RUNTIME');
+    bits.push('实时');
+    document.getElementById('p-meta').textContent = bits.join('   ·   ');
+    document.getElementById('p-tags').innerHTML = (node.tags || []).map(function (x) { return '<span>' + x + '</span>'; }).join('');
+    document.getElementById('p-core').textContent = node.core || '（这条没有正文）';
+    panel.style.left = Math.round(W - 322 - 22) + 'px';
+    panel.style.top = '80px';
+    panel.style.transformOrigin = '100% 22%';
+    panel.classList.remove('grow');
+    void panel.offsetWidth;
+    panel.classList.add('on', 'grow');
+    document.getElementById('list').classList.add('yield');
+  }
+
+  // 细分类（2026-12-18）：记忆卡按卡片自己的 kind 细分（档案/教训/经历/痕迹/杂记…），
+  // 不再被压成“知识/经历/其他”三类；心情、闲逛、目标等也各有中文名。
+  const typeName = {
+    'profile': '档案', 'lesson': '教训', 'experience': '经历', 'trace': '痕迹', 'note': '杂记',
+    'casual': '闲聊', 'identity': '身份', 'influence': '影响',
+    'preference': '偏好', 'decision': '决定', 'knowledge': '知识', 'project-state': '进展',
+    'task': '待办', 'archive': '归档',
+    'feeling': '心情', 'wander': '闲逛', 'drive': '目标',
+    'emotion': '心绪', 'intervention': '改动', 'persona': '人格底稿', 'belief': '信念重构',
+    'runtime': '运行状态', 'diary': '日记'
+  };
+  const typeDesc = {
+    'profile': ['记的是「你这个人」：现状、喜好、打算、TA对你的认知——过一个月还成立的那部分。', '越久没被翻到越暗，最低淡到三成不会消失；被重新想起就变亮。'],
+    'lesson': ['TA踩过的坑、被你纠正过的事，记下来免得再犯。', '越久没被翻到越暗，被重新想起就变亮。'],
+    'experience': ['具体发生过、或你讲过的一段经历和经验（比如某个行业的真实情况）。', '越久没被翻到越暗，被重新想起就变亮。'],
+    'trace': ['当时的一个小片段、场景或一句话，留着当线索。', '越久没被翻到越暗，被重新想起就变亮。'],
+    'note': ['随手记下、没归类的短记。', '越久没被翻到越暗，被重新想起就变亮。'],
+    'casual': ['不重的一句闲聊，记着玩。', '越久没被翻到越暗，被重新想起就变亮。'],
+    'preference': ['他说了喜欢什么、讨厌什么、要你怎么做就加：比如要大白话、别用术语。', '越久没被翻到越暗，被重新想起就变亮。'],
+    'decision': ['他拍板定下来的事就加：选了哪条路、定了什么规矩。', '越久没被翻到越暗，被重新想起就变亮。'],
+    'knowledge': ['一起查到、学到的东西就加。', '越久没被翻到越暗，被重新想起就变亮。'],
+    'project-state': ['某个项目进行到哪一步就加。', '越久没被翻到越暗，被重新想起就变亮。'],
+    'task': ['说好要做、还没做完的事就加。', '越久没被翻到越暗，被重新想起就变亮。'],
+    'archive': ['已经归档、不再活跃的记忆。', '一般是变的最后一步。'],
+    'feeling': ['TA真感受到的情绪，会影响他说话的语气、主动性和想不想开口。', '强度越浓越显眼；只影响语气和主动性，不改写事实。'],
+    'wander': ['他自己闲逛看到的东西（热搜、帖子），浅痕迹，用上会变深。', '越久没被翻到越暗；被用上会加深。'],
+    'drive': ['他自己想做、在追的事，只作背景驱动，不替你拍板。', '进行中显眼，收尾后变淡。'],
+    'emotion': ['Agent 心里记着的「不服 / 分歧」，只留内部，不参与行动。', '只记录不执行；行为层始终听理性的。'],
+    'intervention': ['你改过 Agent 设定的痕迹，连改前、改后、原因一起留着。', '行为立刻执行，分歧只留在沟通层；留痕不会消失。'],
+    'persona': ['TA的自我设定：样子、关系、性格、说话、自我叙事、底线。身份级，不随时间变淡。', '跟着本尊走，画像不定义本尊。'],
+    'belief': ['旧信念被重新审视、启用或压下的记录。', '只改激活状态，事实底稿只读。'],
+    'runtime': ['Agent 的实时状态：睡没睡、攒了几条未读、被干预了几次。', '随状态变化即时刷新，网页侧栏"运行状态"卡也能看到。'],
+    'diary': ['TA自己写下的日记：一天一两句，记她那天看到什么、心里搁着什么，不是打卡。', '按天记的；点开能再看一遍。']
+  };
+  // 节点类型的圆点颜色（2026-12-22）：按类型家族分色，只做点缀，不抢数字
+  const TYPE_COLOR = {
+    lesson: '#ffb264', feeling: '#ff8fb8', emotion: '#c08cff', wander: '#7fd8ff',
+    profile: '#8fb4ff', persona: '#ffd27f', preference: '#9fb9ff', decision: '#8fd3c7',
+    identity: '#9fb9ff', belief: '#b0c4de', knowledge: '#7fd8b0', experience: '#93c5a8',
+    trace: '#b0a8d8', note: '#9aa7bf', casual: '#8b98b0', influence: '#7fb2d9',
+    'project-state': '#6fc7e8', task: '#ffb980', drive: '#f0a86b',
+    intervention: '#c39bff', archive: '#7c88a0', runtime: '#7fe3a6', diary: '#e0b48c'
+  };
+  function typeColor(k) { return TYPE_COLOR[k] || '#9fb0cf'; }
+  const fineOf = n => n.fineType || n.type;
+  // 主体归属（2026-12-18）：谁的卡——user=用户、me=TA、us=彼此（星图原生笔记算未分）。
+  const SUBJECT_NAME = { user: '用户', me: 'TA', us: '彼此', unknown: '未分' };
+  const SUBJECT_ORDER = ['user', 'me', 'us'];
+  const subjectOf = n => n.subject || 'unknown';
+
+  function renderStats() {
+    // 节点类型分布：先按主体筛，再按细分类统计
+    function showTypeDesc(k) {
+      const box = document.getElementById('type-desc');
+      if (!box) return;
+      const d = typeDesc[k] || ['点上面的类型，看它什么时候加、什么时候变暗。', ''];
+      const name = typeName[k] || '其他';
+      box.innerHTML = '<span class="th">' + name + '</span>' + d.map(function(x){ return '<div>' + x + '</div>'; }).join('');
+    }
+    const inSubject = n => !activeSubject || subjectOf(n) === activeSubject;
+    // 主体行：全部 + 有卡的主体（按 用户 / TA / 彼此 排）
+    const se = document.getElementById('subjects');
+    if (se) {
+      const sc = {};
+      nodes.forEach(n => { const s = subjectOf(n); sc[s] = (sc[s] || 0) + 1; });
+      const sKeys = SUBJECT_ORDER.filter(k => sc[k]).concat(Object.keys(sc).filter(k => !SUBJECT_ORDER.includes(k)));
+      se.innerHTML = '<button class="' + (activeSubject === '' ? 'on' : '') + '" data-s="">全部<b>' + nodes.length + '</b></button>'
+        + sKeys.map(k => '<button class="' + (k === activeSubject ? 'on' : '') + '" data-s="' + k + '">' + (SUBJECT_NAME[k] || k) + '<b>' + sc[k] + '</b></button>').join('');
+      se.querySelectorAll('button').forEach(el => {
+        el.onclick = () => {
+          activeSubject = el.dataset.s || '';
+          if (activeType && !nodes.some(n => inSubject(n) && fineOf(n) === activeType)) activeType = '';
+          renderStats();
+          refreshList();
+        };
+      });
+    }
+    const tc = {};
+    nodes.filter(inSubject).forEach(n => { const k = fineOf(n); tc[k] = (tc[k] || 0) + 1; });
+    const te = document.getElementById('types');
+    if (te) {
+      te.innerHTML = Object.keys(tc).sort((a, b) => tc[b] - tc[a])
+        .map(k => '<div class="ty' + (k === activeType ? ' on' : '') + '" data-type="' + k + '" style="--c:' + typeColor(k) + '" title="' + ((typeDesc[k]||[])[0]||'') + '"><i class="dot"></i><span class="tn">' + (typeName[k] || '其他') + '</span><b>' + tc[k] + '</b></div>').join('')
+        || '<div class="ty ty-empty"><span class="tn">暂无</span><b>0</b></div>';
+      te.querySelectorAll('.ty').forEach(el => {
+        el.onclick = () => {
+          activeType = activeType === el.dataset.type ? '' : el.dataset.type;
+          te.querySelectorAll('.ty').forEach(x => x.classList.toggle('on', x.dataset.type === activeType));
+          showTypeDesc(activeType || 'profile');
+          refreshList();
+        };
+      });
+      showTypeDesc(activeType || 'profile');
+    }
+
+    // 心情：每条记忆带一个情绪，这里统计分布
+    // 「心绪」(type=emotion) 是内部态度（不服/分歧），跟日常心情不是一回事，单独统计。
+    const innerCount = nodes.filter(n => n.type === 'emotion').length;
+    // 情绪词由本尊定义，画像来适配（共享 moodKeyOf / moodHexOf 在上方）。
+    const mc = {};
+    nodes.forEach(n => { if (n.mood) mc[n.mood] = (mc[n.mood] || 0) + 1; });
+    const total = nodes.length || 1;
+    // 已知词按固定顺序在前，表外词按次数排在后面——一个都不丢。
+    const knownOrder = ['开心', '期待', '感动', '好奇', '平静', '难过', '愧疚', '生气', '不安', '兴奋', '害怕'];
+    const moodKeys = knownOrder.filter(k => mc[k]).concat(Object.keys(mc).filter(k => !knownOrder.includes(k)).sort((a, b) => mc[b] - mc[a]));
+    const withMoodList = nodes.filter(n => n.mood);
+    // 顶部一句话总结（2026-12-20）：几条挂了心情、最常出现哪个词
+    const sumEl = document.getElementById('mood-sum');
+    if (sumEl) {
+      // 2026-12-22 人话化：最近记下的心情几条、最多哪个词、最近一条是啥
+      if (!withMoodList.length) {
+        sumEl.textContent = '她还没记下过心情。';
+      } else {
+        const top = Object.keys(mc).sort((a, b) => mc[b] - mc[a])[0];
+        const latest = withMoodList.slice().sort(feelingRecency)[0];
+        let txt;
+        if (withMoodList.length === 1) {
+          txt = '目前只记下 1 条心情：「' + top + '」。';
+        } else {
+          txt = '最近记下的心情 ' + withMoodList.length + ' 条，最多的是「' + top + '」（' + mc[top] + ' 条）。';
+          txt += '最近一条是「' + latest.mood + '」' + (feelingDay(latest) ? '（' + feelingDay(latest) + '）' : '') + '。';
+        }
+        sumEl.textContent = txt;
+      }
+    }
+    const me = document.getElementById('moods');
+    if (me) {
+      const rows = moodKeys.map(k => '<div class="md" data-mood="' + escHtml(k) + '" title="点一下看这条情绪的说明"><span style="color:' + moodHexOf(k) + '">' + escHtml(k) + '</span>'
+          + '<i><b style="width:' + Math.round(mc[k] / total * 100) + '%;background:' + moodHexOf(k) + '"></b></i>'
+          + '<em>' + mc[k] + '</em></div>').join('');
+      const innerRow = innerCount
+        ? '<div class="md" data-mood="__inner" title="内部态度：不服/分歧，点一下看说明"><span style="color:#d08cff">心绪</span>'
+          + '<i><b style="width:' + Math.round(innerCount / total * 100) + '%;background:#d08cff"></b></i>'
+          + '<em>' + innerCount + '</em></div>'
+        : '';
+      me.innerHTML = rows + innerRow;
+    }
+    drawEnergy();
+    const md = document.getElementById('mood-desc');
+    if (md) {
+      const withMood = withMoodList.length;
+      const moodGeneral = '<span class="th">心情</span>' +
+        '<div>这里记的都是TA自己写下的心情（开心、期待、难过……也有她自己冒出来的词，像「暖」「松了口气」「服气」）：目前一共 ' + withMood + ' 条。</div>' +
+        '<div>点下面任意一个心情词，看她什么时候会记这个词、是什么意思；点清单里的标题能打开那张卡。</div>' +
+        '<div>最近 30 天格子：一格一天，颜色是她那天记下的心情，空框＝那天没记。</div>' +
+        (innerCount ? '<div>另有 ' + innerCount + ' 条「心绪」=她留下的内部态度（不服/分歧），跟上面的日常心情不是一类，只记录不执行。</div>' : '');
+      md.innerHTML = moodGeneral;
+      window.__moodGeneral = moodGeneral;
+      const meBox = document.getElementById('moods');
+      if (meBox) {
+        meBox.querySelectorAll('.md[data-mood]').forEach(function (el) {
+          el.onclick = function () {
+            const k = el.dataset.mood;
+            const on = el.classList.contains('on');
+            meBox.querySelectorAll('.md[data-mood]').forEach(function (x) { x.classList.remove('on'); });
+            if (on) { md.innerHTML = window.__moodGeneral; return; }
+            el.classList.add('on');
+            md.innerHTML = moodDescFor(k);
+          };
+        });
+      }
+    }
+    renderMoodList();
+  }
+
+  function drawEnergy() {
+    const el = document.getElementById('energy');
+    if (!el) return;
+    const e = window.STARMAP_ENERGY;
+    if (!e) { el.innerHTML = ''; return; }
+    const pct = Math.round(e.energy * 100);
+    // 新口径（2026-12-18）：按标价折算的钱算精力——一天 ¥20 = 100%，剩到 40%（花到 ¥12）会提醒TA喊累。
+    if (typeof e.spent === 'number') {
+      const col = e.warn ? '#ff7a8a' : pct > 60 ? '#7fe3a6' : '#ffd166';
+      const yuan = function (v) { return '¥' + (Math.round(Number(v || 0) * 100) / 100).toFixed(2); };
+      const tail = e.warn
+        ? ' · <span style="color:#ff7a8a">已过 ' + yuan(e.warnYuan) + ' 提醒线</span>'
+        : '';
+      el.innerHTML =
+        '<div class="md"><span style="color:' + col + '">精力</span>'
+        + '<i><b style="width:' + pct + '%;background:' + col + '"></b></i><em>' + pct + '%</em></div>'
+        + '<div class="en" title="一天按 ¥20 折算 100% 精力（按标价折算，不是真实扣费）；剩到 40%（花到 ¥12）会提醒TA喊累">今日花销 '
+        + yuan(e.spent) + ' / ' + yuan(e.budgetYuan) + tail
+        + '<br>实际扣费 ' + yuan(e.realCost) + ' · 余额 ' + yuan(e.balance) + ' · ' + e.updated + ' 更新</div>';
+      return;
+    }
+    const col = e.energy > 0.6 ? '#7fe3a6' : e.energy > 0.3 ? '#ffd166' : '#ff7a8a';
+    el.innerHTML =
+      '<div class="md"><span style="color:' + col + '">精力</span>'
+      + '<i><b style="width:' + pct + '%;background:' + col + '"></b></i><em>' + pct + '%</em></div>'
+      + '<div class="en" title="按当日 token 消耗算：用得越多，精力越低">今日 '
+      + (e.tokens >= 10000 ? (e.tokens / 10000).toFixed(1) + ' 万' : e.tokens)
+      + ' / ' + (e.budget >= 10000 ? (e.budget / 10000).toFixed(0) + ' 万' : e.budget)
+      + ' token · ' + e.turns + ' 轮 · ' + e.steps + ' 次工具 · ' + e.updated + ' 更新</div>';
+  }
+
+  function renderChips() {
+    const tagCount = {};
+    nodes.forEach(n => n.tags.forEach(t => { tagCount[t] = (tagCount[t] || 0) + 1; }));
+    const chipsEl = document.getElementById('chips');
+    chipsEl.innerHTML = Object.keys(tagCount)
+      .sort((a, b) => tagCount[b] - tagCount[a]).slice(0, 8)
+      .map(t => '<span data-t="' + t + '" class="' + (t === activeTag ? 'on' : '') + '">' + t + '<b>' + tagCount[t] + '</b></span>').join('');
+    chipsEl.querySelectorAll('span').forEach(el => {
+      el.onclick = () => {
+        const t = el.dataset.t;
+        activeTag = (activeTag === t) ? '' : t;
+        refreshList();
+        renderChips();
+      };
+    });
+  }
+
+  function refreshList() {
+    nodes.forEach(n => { n.hit = matchN(n); });
+    let shown = nodes.filter(n => n.hit);
+    let tipHtml = '';
+    if (forgotMode) {
+      shown = shown.sort((a, b) => (b.idleDays || 0) - (a.idleDays || 0) || b.importance - a.importance);
+      document.getElementById('list-title').textContent = '快忘记 · 最久没翻的';
+      const maxIdle = shown.reduce((m, n) => Math.max(m, n.idleDays || 0), 0);
+      const oldCount = shown.filter(n => (n.idleDays || 0) >= 7).length;
+      const msg = maxIdle >= 7
+        ? ('有 ' + oldCount + ' 条超过 7 天没翻到了，点一条去看看，它会重新亮起来。')
+        : (maxIdle >= 1 ? ('目前最久没翻的是 ' + maxIdle + ' 天前的记忆。越靠上越该看看，点开就算翻过了。')
+                        : '现在的记忆都刚记下、还热乎着。等有记忆变旧，这个清单会自动把它排到最上面。');
+      tipHtml = '<div id="forgot-tip">' + msg + '</div>';
+    } else if (heartMode) {
+      shown = shown.filter(n => n.mood);
+      shown = shown.sort((a, b) => heartScore(b) - heartScore(a));
+      document.getElementById('list-title').textContent = '最戳心 · 情绪最浓的';
+      tipHtml = '<div id="forgot-tip">这 ' + shown.length + ' 条记忆带着情绪，越靠上情绪越浓。开心、感动、愧疚——都是你真正在乎过的瞬间。</div>';
+    } else {
+      shown = shown.sort((a, b) => b.importance - a.importance);
+      document.getElementById('list-title').textContent = '记 忆 节 点';
+    }
+    itemsEl.innerHTML = tipHtml + shown.map((n, i) => {
+      const sub = forgotMode
+        ? ('<span class="fg-days">' + (n.idleDays || 0) + ' 天没翻 · 亮度' + Math.round((n.bright == null ? 1 : n.bright) * 100) + '%' + ((n.idleDays || 0) >= 7 ? ' <span class="fg-warn">⚠ 快忘了</span>' : '') + '</span>')
+        : heartMode
+        ? ('<span class="ht-mood">' + n.mood + ' · 戳心度 ' + Math.round(heartScore(n) * 100) + '%</span>')
+        : ((typeName[fineOf(n)] || fineOf(n)) + ' · ' + (SUBJECT_NAME[subjectOf(n)] || '未分') + ' · ' + n.importance);
+      return '<div class="item" data-id="' + n.id + '">'
+        + '<div class="it"><em>' + String(i + 1).padStart(2, '0') + '</em>' + n.title + '</div>'
+        + '<div class="id">' + sub + '</div></div>';
+    }).join('');
+    document.getElementById('n-count').textContent = nodes.length;
+    document.getElementById('e-count').textContent = edges.length;
+    document.getElementById('list-count').textContent = (activeTag ? shown.length + ' / ' : '') + nodes.length + ' 条';
+    renderChips();
+  }
+
+  const fresh = nodes.filter(n => !seenIds.includes(n.id));
+  if (fresh.length) { markFresh(fresh); setTimeout(saveSeen, 2600); }
+  else { saveSeen(); }
+
+  refreshList();
+  renderStats();
+  renderRuntime();
+  renderMoodCal();
+  drawMinimap();
+
+  resize();
+  loop();
+
+  // ——— 数据监听：底层 data.js 变了，重建星星并立刻重绘 ———
+  // 页面是插件一次性内联出来的快照，原来没有任何监听：
+  // D / nodes / edges 只在加载时算一遍，所以左侧数字（如果被别处刷新）和光球会对不上。
+  function dataSignature(data) {
+    const text = JSON.stringify(data);
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(16) + ':' + text.length;
+  }
+  let dataSig = dataSignature(D);
+  let pulling = false;
+
+  function applyData(data) {
+    const before = new Set(nodes.map(n => n.id));
+    rebuildModel(data);
+    // 面板里选中的那颗星如果没了，收起面板，别留着旧对象
+    if (selected) {
+      if (byId[selected.id]) selected = byId[selected.id];
+      else {
+        selected = null; linkFrom = null;
+        panel.classList.remove('on');
+        document.getElementById('list').classList.remove('yield');
+      }
+    }
+    if (hoverId && !byId[hoverId]) hoverId = null;
+    refreshList();
+    renderStats();
+    renderRuntime();
+    renderMoodCal();
+    drawMinimap();
+    const fresh = nodes.filter(n => !before.has(n.id));
+    if (fresh.length) { markFresh(fresh); saveSeen(); }
+    draw();   // 不等下一帧，马上把新的星星画出来
+  }
+
+  async function pullData() {
+    if (location.protocol === 'file:' || document.hidden || pulling) return;
+    pulling = true;
+    try {
+      const res = await fetch('/starmap/data.js?ts=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return;
+      const text = await res.text();
+      const start = text.indexOf('{'), end = text.lastIndexOf('}');
+      if (start < 0 || end <= start) return;
+      const data = JSON.parse(text.slice(start, end + 1));
+      const sig = dataSignature(data);
+      if (sig === dataSig) return;
+      dataSig = sig;
+      applyData(data);
+    } catch (e) {
+      // 单独用 file:// 打开时取不到 data.js，保持原样就好
+    } finally {
+      pulling = false;
+    }
+  }
+
+  setInterval(pullData, 5000);
+  addEventListener('focus', pullData);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pullData(); });
+})();
+</script>
+</body>
+</html>

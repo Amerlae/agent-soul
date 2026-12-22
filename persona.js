@@ -213,7 +213,7 @@ function personaPromptText(store) {
   const parts = [`【人格层${header ? ' · ' + header : ''}】这是你现在的人格底稿。`];
   if (store.appearance) parts.push(`样子：${store.appearance}`);
   if (store.relation) parts.push(`关系：${store.relation}`);
-  if (store.userCall) parts.push(`称呼：叫他${store.userCall}都行。`);
+  if (store.userCall) parts.push(`称呼：${store.userCall}。`);
   if (traits) parts.push(`性格底色：\n${traits}`);
   if (store.bottomLines) parts.push(`底线：${store.bottomLines}`);
   if (store.speech) parts.push(`说话习惯：\n${store.speech}`);
@@ -272,7 +272,7 @@ export function apply(ctx, config = {}) {
           `【${header ? header + ' · ' : ''}人格底稿】\n` +
           (s.appearance ? `样子：${s.appearance}\n` : '') +
           (s.relation ? `关系：${s.relation}\n` : '') +
-          (s.userCall ? `称呼：叫他${s.userCall}都行。\n` : '') +
+          (s.userCall ? `称呼：${s.userCall}。\n` : '') +
           `性格底色（${s.base.length} 条）：\n${traits || '（还没定下底色）'}\n\n` +
           (s.bottomLines ? `底线：${s.bottomLines}\n\n` : '') +
           (s.speech ? `说话习惯：\n${s.speech}\n\n` : '') +

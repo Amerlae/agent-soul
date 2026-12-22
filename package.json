@@ -33,6 +33,7 @@
     "diary.js",
     "routine.js",
     "revisit.js",
+    "wechat.js",
     "cordis.patch.yml",
     "locale/*.json",
     "docs",

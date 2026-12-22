@@ -46,6 +46,13 @@
         routineDiaryWindowMinutes: 120  # 日记窗口（分钟）
         revisitEnabled: true        # 第二十二台：翻旧物（随机翻一条旧记忆，一天一次）
         revisitMinAgeDays: 2        # 至少隔几天没想起的才算「旧」
+        # 第二十四台：微信通道（他发来的要回 + 主动找可走微信；需手机连着 adb、微信登录着）
+        # wechatEnabled: true          # 关掉则完全不检查手机，零开销
+        # wechatProactiveEnabled: true # 主动找他时，唤醒词里告诉他也可以走手机微信
+        # wechatCheckMinutes: 10       # 多久用 adb 看一眼有没有新动静（分钟，不烧模型）
+        # wechatWakeCooldownMinutes: 10 # 两次叫醒至少隔多久，避免自激
+        # wechatAdbPath: ''            # 不填则按 PATH / ANDROID_HOME 自动探测
+        # wechatDeviceSerial: ''       # 多台设备时填设备号，一般留空
         # 记忆星图（第二十三台）：页面与脚本在 starmap/ 下，默认路径自动跟随插件位置。
         # starmapVault: ''          # 已有的长期记忆库（Markdown/OneDrive 文件夹）；不填就用插件自己的 data/vault
         # chatDir: ''               # 对话原文按天存档目录（chat_find / chat_archive 用；不填该工具提示未设置）

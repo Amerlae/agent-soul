@@ -17,6 +17,8 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from '
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readCurrentMood, LEAN_TALK, LEAN_ALONE } from './feelings.js';
+// 第二十四台微信通道：主动开口时可选"走手机微信发给他"，门禁仍由本台统一管。
+import { wechatProactiveHint } from './wechat.js';
 
 const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -196,7 +198,7 @@ function humanSince(ms) {
  * 叫醒时摆给它的“此刻状态卡”：不是命令，只说清此刻的事实，
  * 说不说、怎么说由它自己定。
  */
-export function buildWakeMessage({ lastHumanAt, mood, goals = [], thoughts = [], nowMs = Date.now() } = {}) {
+export function buildWakeMessage({ lastHumanAt, mood, goals = [], thoughts = [], nowMs = Date.now(), wechatAvailable = false } = {}) {
   const lines = ['[系统提示：不是他发来的——他这会儿没在跟你说话。]'];
   const since = lastHumanAt ? humanSince(nowMs - Date.parse(lastHumanAt)) : '';
   if (since) lines.push(`距上次他跟你说话：约 ${since}。`);
@@ -207,6 +209,7 @@ export function buildWakeMessage({ lastHumanAt, mood, goals = [], thoughts = [],
   }
   if (goals.length) lines.push(`你手上想推进的事：\n${goals.map((g) => `- ${g}`).join('\n')}`);
   if (thoughts.length) lines.push(`你攒着想跟他说的话：\n${thoughts.map((t) => `- ${t}`).join('\n')}`);
+  if (wechatAvailable) lines.push(wechatProactiveHint());
   lines.push('想找他就用你自己的话开口。');
   return lines.join('\n');
 }
@@ -324,6 +327,7 @@ export function apply(ctx, config = {}) {
       goals: openGoals(config),
       thoughts: thoughts.slice(-8).map((t) => String(t.content).replace(/\s+/g, ' ').slice(0, 120)),
       nowMs,
+      wechatAvailable: cfg(config, 'wechatEnabled') !== false && cfg(config, 'wechatProactiveEnabled') !== false,
     });
     try {
       agent.followup({

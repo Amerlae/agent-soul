@@ -57,6 +57,8 @@ import { apply as applyRoutine } from './routine.js';
 import { apply as applyRevisit } from './revisit.js';
 // 第二十三台：记忆星图（原独立插件 @local/dsh-starmap 合入：4 个星图工具 + 对话倒查 2 个 + /starmap 只读页面 + 左侧栏入口）。
 import { apply as applyStarmap } from './starmap/index.js';
+// 第二十四台：微信通道（廉价 adb 检查有新动静才叫醒她去看、回；主动找搭在第八台 proactive 上）。
+import { apply as applyWechat } from './wechat.js';
 
 const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -539,4 +541,6 @@ export function apply(ctx, config = {}) {
   applyRevisit(ctx, config);
   // 第二十三台：记忆星图（原独立插件合入；工具名与 /starmap 路由保持不变）。
   applyStarmap(ctx, config);
+  // 第二十四台：微信通道（他发来要回 + 主动找可走微信；需自行配置 wechatAdbPath）。
+  applyWechat(ctx, config);
 }

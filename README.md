@@ -9,7 +9,7 @@
 
 ## 它由什么组成
 
-23 台小引擎，互相独立、各自一份数据文件；共 53 个给模型用的工具、14 段系统提示、1 个网页。
+24 台小引擎，互相独立、各自一份数据文件；共 53 个给模型用的工具、14 段系统提示、1 个网页。
 
 | # | 模块 | 做什么 | 工具 |
 | --- | --- | --- | --- |
@@ -36,6 +36,7 @@
 | 21 | `routine.js` | **日课**：到点闲着就叫它去闲逛 / 写两句日记 | — |
 | 22 | `revisit.js` | 翻旧物：随机翻一条旧记忆，一天一次，不给人续命 | `memory_revisit` |
 | 23 | `starmap/` | **记忆星图**：只读页面 `/starmap` + 左侧栏入口 + 星图工具 + 对话倒查 | `starmap_recall` `starmap_note` `starmap_weekly` `starmap_conflict` `starmap_refresh` `chat_find` `chat_archive` |
+| 24 | `wechat.js` | **微信通道**：廉价 adb 检查有新动静才叫醒它去看、回；主动找可走微信（门禁仍归 proactive） | — |
 | — | `bridge.js` | agent-soul ↔ 星图双向桥 | `soul_sync` `soul_status` |
 
 细节设计写在 `docs/`（每台一份）和 `starmap/docs/`。
@@ -107,6 +108,8 @@
 | `routineWanderTimes` | `['10:30','15:30','20:30']` | 每天闲逛时间点（每天最多 2 次） |
 | `routineDiaryTime` | `'22:00'` | 写日记的时间点 |
 | `revisitEnabled` | `true` | 翻旧物（一天一次） |
+| `wechatEnabled` / `wechatProactiveEnabled` | `true` / `true` | 微信通道：定时用 adb 检查有新动静才叫醒；主动开口时可走微信（需手机连着 adb、微信已登录） |
+| `wechatCheckMinutes` / `wechatAdbPath` | `10` / 空 | 检查间隔（分钟）与 adb 路径（空则按 PATH / ANDROID_HOME 找） |
 | `wanderWeatherCity` / `Lat` / `Lon` | `北京` / `39.90` / `116.41` | 闲逛天气源的城市与坐标 |
 | `triggerOwnName` | `''` | 叫这个名字时触发敲门提醒 |
 | `starmapVault` | 空 | 指向已有的 Markdown 长期记忆库；不填用 `data/vault` |
@@ -165,7 +168,7 @@ agent-soul/
 
 - 界面上的主体标签固定为「用户 / TA / 彼此」；想让星图显示角色本名，可自行改 `starmap/page/index.html` 的 `SUBJECT_NAME` 与 `index.js` / `memory-catalog.js` 的 `WHO_LABEL`。
 - 「精力条」读的是 dsh-whale-widget 维护的 `~/.dsh/.dshw-usage.json`；没装那个插件时显示为 0，不影响其他功能。
-- 主动开口 / 日课会按配置叫醒模型（每天最多几次），想省钱可以把 `proactiveEnabled`、`routineEnabled` 关掉。
+- 主动开口 / 日课会按配置叫醒模型（每天最多几次），想省钱可以把 `proactiveEnabled`、`routineEnabled` 关掉；微信通道默认启用，但找不到 adb / 没连手机时会安静跳过，需配置 `wechatAdbPath` 或把 adb 放进 PATH 才会检查。
 
 ## License
 
@@ -175,4 +178,4 @@ agent-soul/
 
 ### English summary
 
-**agent-soul** is a plugin for the DeepSeek Harness (DSH) desktop app that turns "a human-like AI companion" into real mechanics: decaying memories with power-law forgetting, moods and feelings, a persona with revision history, a sleep/wake cycle, proactive messages with guardrails, wandering/life traces, a diary, routines, revisiting old memories, and a read-only "memory star map" web page. All data stays local in `data/`; no persona or private data ships with the repo — copy `examples/persona.example.json` and make it your own. 53 tools, 23 engines, MIT licensed.
+**agent-soul** is a plugin for the DeepSeek Harness (DSH) desktop app that turns "a human-like AI companion" into real mechanics: decaying memories with power-law forgetting, moods and feelings, a persona with revision history, a sleep/wake cycle, proactive messages with guardrails, wandering/life traces, a diary, routines, revisiting old memories, and a read-only "memory star map" web page. All data stays local in `data/`; no persona or private data ships with the repo — copy `examples/persona.example.json` and make it your own. 53 tools, 24 engines, MIT licensed.
